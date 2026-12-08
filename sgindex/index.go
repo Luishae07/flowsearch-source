@@ -1132,12 +1132,17 @@ func (ix *Index) SpellFix(word string) string {
 		return n
 	}
 	base := dfOf(word)
+	minDF := base*5 + 10
 	if base >= 3 {
-		return ""
+		// A typo that many pages contain (the web is full of "facebok"): it is still a typo when a word one edit away is far, far more common.
+		if base > 30000 {
+			return ""
+		}
+		minDF = base*60 + 3000
 	}
 	const letters = "abcdefghijklmnopqrstuvwxyz"
 	seen := map[string]bool{word: true}
-	best, bestDF := "", base*5+10
+	best, bestDF := "", minDF
 	try := func(c string) {
 		if seen[c] {
 			return

@@ -79,6 +79,10 @@ func apiAIChat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fail := func(msg string) { line(map[string]string{"error": msg}) }
+	if !aiEnabled() { // the AI switch is off (aiswitch.go)
+		fail("AI mode is switched off for now.")
+		return
+	}
 	if r.Method != "POST" {
 		fail("POST only")
 		return
@@ -226,6 +230,10 @@ func apiAIChat(w http.ResponseWriter, r *http.Request) {
 
 func chatPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if !aiEnabled() { // the AI switch is off (aiswitch.go)
+		fmt.Fprint(w, page("AI mode - Flowsearch", "", `<main class=wrap style="max-width:640px;margin:0 auto"><h1>AI mode</h1><p style="color:var(--dim);font-size:17px">AI mode is switched off for now. The normal search works as always.</p><p><a href="/">Back to the search</a></p></main>`))
+		return
+	}
 	head := pageHead("AI mode", "Ask anything. Flowsearch searches the web for you and writes the answer from what it finds. You can keep asking follow-up questions.")
 	fmt.Fprint(w, page("AI mode - Flowsearch", "", strings.Replace(aiModeHTML, "{{head}}", head, 1)))
 }

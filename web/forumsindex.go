@@ -12,7 +12,10 @@ import (
 	"encoding/json"
 	"hash/fnv"
 	"io"
+	"log"
 	"os"
+	"runtime"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -20,28 +23,31 @@ import (
 )
 
 type fIndex struct {
-	mu        sync.RWMutex
-	off       int64
-	offs      []int64
-	lens      []uint32
-	score     []int32
-	comments  []int32
-	pub       []int64
-	comm      []uint32
-	alive     []bool
-	commNames []string
-	commID    map[string]uint32
-	servers   map[string]bool
-	post      map[string][]uint32 // word -> posts that have it anywhere
-	title     map[string][]uint32 // word -> posts that have it in the title
-	urlSeen   map[uint64]uint32
-	n         int // posts that count
-	plat      []uint8 // the platform of each post: 0 Lemmy, 1 Discourse, 2 Flowforum
-	platN     [3]int  // posts that count, for each platform
-	instID    map[string]uint32 // forum site -> number
-	instNames []string
-	instOf    []uint32 // the forum site of each post
-	instN     []int    // posts that count, for each forum site
+	mu         sync.RWMutex
+	off        int64
+	offs       []int64
+	lens       []uint32
+	score      []int32
+	comments   []int32
+	pub        []int64
+	comm       []uint32
+	alive      []bool
+	commNames  []string
+	commID     map[string]uint32
+	servers    map[string]bool
+	post       map[string][]uint32 // word -> posts that have it anywhere (only the newest posts: the others are in wf)
+	title      map[string][]uint32 // word -> posts that have it in the title (the same)
+	wfs        []*wordFile         // the word lists of the older posts, in files: a big base file, then small ones for the posts that came after it (forumwords.go)
+	urlSeen    map[uint64]uint32
+	cmu        sync.Mutex        // one compaction at a time (the load and the snapshot loop both can start one)
+	pendingOld []string          // word files that a compaction during the load merged away: removed when a saved copy that does not name them is written
+	n          int               // posts that count
+	plat       []uint8           // the platform of each post: 0 Lemmy, 1 Discourse, 2 Flowforum
+	platN      [3]int            // posts that count, for each platform
+	instID     map[string]uint32 // forum site -> number
+	instNames  []string
+	instOf     []uint32 // the forum site of each post
+	instN      []int    // posts that count, for each forum site
 }
 
 type instCount struct {
@@ -116,16 +122,22 @@ var (
 
 func forumIndex() *fIndex {
 	forumIdxOnce.Do(func() {
-		// a saved copy of the index (forumsnap.go) is loaded when there is one; then only what the posts file got after it is read
+		// a saved copy of the index (forumsnap.go) is loaded when there is one; then only what the posts file got after it is read.
+		// The garbage collector is switched off meanwhile: it would scan the growing maps again and again, and most of the time went there.
+		if _, err := os.Stat(forumSnapFile); err == nil { // (only for the copy: reading the whole posts file with the collector off would use far too much memory)
+			old := debug.SetGCPercent(-1)
+			defer func() { debug.SetGCPercent(old); debug.FreeOSMemory() }()
+		}
 		snap, haveCopy := loadForumSnap()
 		if haveCopy {
 			forumIdx = snap
 		} else {
 			forumIdx = &fIndex{instID: map[string]uint32{}, commID: map[string]uint32{}, servers: map[string]bool{}, post: map[string][]uint32{}, title: map[string][]uint32{}, urlSeen: map[uint64]uint32{}}
 		}
+		copyOff := forumIdx.off // how far the saved copy reaches (before the posts that came after it are read)
 		forumIdx.update()
 		forumReady.Store(true)
-		go snapLoop(forumIdx, haveCopy)
+		go snapLoop(forumIdx, haveCopy, copyOff)
 		go func() {
 			for {
 				time.Sleep(5 * time.Second)
@@ -170,6 +182,11 @@ func (x *fIndex) update() {
 		x.commID, x.servers, x.post, x.title, x.urlSeen = map[string]uint32{}, map[string]bool{}, map[string][]uint32{}, map[string][]uint32{}, map[uint64]uint32{}
 		x.mu.Unlock()
 		x.mu.Lock()
+		for _, w := range x.wfs {
+			w.close()
+			os.Remove(w.path)
+		}
+		x.wfs = nil
 		x.plat, x.platN = nil, [3]int{}
 		x.instID, x.instNames, x.instOf, x.instN = map[string]uint32{}, nil, nil, nil
 		x.mu.Unlock()
@@ -178,30 +195,98 @@ func (x *fIndex) update() {
 	f.Seek(off, 0)
 	rd := bufio.NewReaderSize(f, 1<<20)
 	pos := off
+	// A start has millions of posts to read (everything after the saved copy), and one core did all the work: the JSON, the words, the maps. Now a batch
+	// of lines is read, the JSON and the words of the batch are made on all cores, and the posts are added in the order of the file (the ids follow it).
+	type job struct {
+		line   []byte
+		start  int64
+		p      lemmyPost
+		ok     bool
+		tw, pw []string
+	}
+	workers := runtime.NumCPU()
 	for {
-		line, err := rd.ReadBytes('\n')
-		if err == io.EOF || len(line) == 0 || line[len(line)-1] != '\n' {
-			break // a line the crawler is still writing is read next time
+		batch := make([]*job, 0, 1024)
+		eof := false
+		for len(batch) < 1024 {
+			line, err := rd.ReadBytes('\n')
+			if err == io.EOF || len(line) == 0 || line[len(line)-1] != '\n' {
+				eof = true // a line the crawler is still writing is read next time
+				break
+			}
+			batch = append(batch, &job{line: line, start: pos})
+			pos += int64(len(line))
 		}
-		start := pos
-		pos += int64(len(line))
-		var p lemmyPost
-		if json.Unmarshal(line, &p) != nil || p.U == "" || (len(p.Top) == 0 && p.Platform != "flowforum") { // the Forums tab shows posts with a comments dropdown; our own forum's posts show from the start
-			continue
+		var wg sync.WaitGroup
+		for w := 0; w < workers; w++ {
+			wg.Add(1)
+			go func(w int) {
+				defer wg.Done()
+				for i := w; i < len(batch); i += workers {
+					j := batch[i]
+					if json.Unmarshal(j.line, &j.p) != nil || j.p.U == "" || (len(j.p.Top) == 0 && j.p.Platform != "flowforum") { // the Forums tab shows posts with a comments dropdown; our own forum's posts show from the start
+						continue
+					}
+					j.tw, j.pw = postWords(j.p)
+					j.ok = true
+				}
+			}(w)
 		}
-		if adultText(p.T) || adultText(p.Community) || adultText(p.Name) || adultHost(p.Instance) {
-			continue
+		wg.Wait()
+		for _, j := range batch {
+			if !j.ok {
+				continue
+			}
+			p := j.p
+			if adultText(p.T) || adultText(p.Community) || adultText(p.Name) || nsfwSlugAt(p.Community, p.Instance) || nsfwSlugAt(p.Name, p.Instance) || adultHost(p.Instance) {
+				continue
+			}
+			x.mu.Lock()
+			x.addWords(p, j.start, uint32(len(j.line)), j.tw, j.pw)
+			x.mu.Unlock()
 		}
-		x.mu.Lock()
-		x.add(p, start, uint32(len(line)))
-		x.mu.Unlock()
+		// A long read (a saved copy that is old, or none) puts the words of millions of posts into the maps: 5 GB, and the collector ran flat out at the
+		// memory limit. So after every 400,000 posts the words go into a word file (compact), as they do later for 150,000.
+		x.mu.RLock()
+		behind := len(x.offs) - x.wfCut()
+		x.mu.RUnlock()
+		if behind > 400000 {
+			if old, err := x.compact(); err != nil {
+				log.Printf("forums: writing a word file during the load failed: %v", err)
+			} else {
+				x.mu.Lock()
+				x.pendingOld = append(x.pendingOld, old...)
+				x.mu.Unlock()
+				log.Printf("forums: a word file written during the load")
+			}
+		}
+		if eof {
+			break
+		}
 	}
 	x.mu.Lock()
 	x.off = pos
 	x.mu.Unlock()
 }
 
+// postWords: the words of the title, and the words of the title, community, name, text and top comments of a post (each word once).
+func postWords(p lemmyPost) (tw, pw []string) {
+	tw = uniqWords(p.T)
+	var parts []string
+	parts = append(parts, p.T, p.Community, p.Name, clip(p.Body, 600))
+	for _, c := range p.Top {
+		parts = append(parts, clip(c.T, 400))
+	}
+	return tw, uniqWords(parts...)
+}
+
 func (x *fIndex) add(p lemmyPost, off int64, ln uint32) {
+	tw, pw := postWords(p)
+	x.addWords(p, off, ln, tw, pw)
+}
+
+// addWords adds a post whose words are already made (postWords); the caller holds x.mu.
+func (x *fIndex) addWords(p lemmyPost, off int64, ln uint32, tw, pw []string) {
 	h := fnv.New64a()
 	h.Write([]byte(p.U))
 	key := h.Sum64()
@@ -249,15 +334,10 @@ func (x *fIndex) add(p lemmyPost, off int64, ln uint32) {
 	}
 	x.instOf = append(x.instOf, iid)
 	x.instN[iid]++
-	for _, w := range uniqWords(p.T) {
+	for _, w := range tw {
 		x.title[x.own(x.title, w)] = append(x.title[w], id)
 	}
-	var parts []string
-	parts = append(parts, p.T, p.Community, p.Name, clip(p.Body, 600))
-	for _, c := range p.Top {
-		parts = append(parts, clip(c.T, 400))
-	}
-	for _, w := range uniqWords(parts...) {
+	for _, w := range pw {
 		x.post[x.own(x.post, w)] = append(x.post[w], id)
 	}
 }
@@ -328,15 +408,24 @@ func (x *fIndex) search(terms []string, need int, mode, comm string, limit int) 
 	var ts []tl
 	for _, t := range terms {
 		e := tl{t: t}
-		for _, w := range x.expand(x.post, t) {
-			e.lists = append(e.lists, x.post[w])
-			e.size += len(x.post[w])
+		e.lists = x.gather(0, x.post, t)
+		for _, l := range e.lists {
+			e.size += len(l)
 		}
-		for _, w := range x.expand(x.title, t) {
-			e.tlist = append(e.tlist, x.title[w])
-		}
+		e.tlist = x.gather(1, x.title, t)
 		res.DF[t] = min(e.size, x.n)
 		ts = append(ts, e)
+	}
+	// very common words ("how", "to", "not") would put millions of posts into the pool and make the search take many seconds:
+	// with other words present they are left out of the pool search (the careful scoring afterwards still looks at every word)
+	if len(ts) > 2 {
+		sort.Slice(ts, func(a, b int) bool { return ts[a].size < ts[b].size })
+		keep := 2 // the two rarest words always stay
+		for keep < len(ts) && ts[keep].size <= x.n/200 {
+			keep++
+		}
+		ts = ts[:keep]
+		need = min(need, len(ts))
 	}
 	// the pool: every post that has one of the rarest (len-need+1) words; a post that has `need` words must have at least one of them
 	order := make([]int, len(ts))
@@ -420,7 +509,7 @@ func (x *fIndex) search(terms []string, need int, mode, comm string, limit int) 
 			continue
 		}
 		var p lemmyPost
-		if json.Unmarshal(buf, &p) == nil {
+		if json.Unmarshal(buf, &p) == nil && !strings.Contains(p.U, ".workers.dev/p/") && !forumBlocked(p.Instance) { // posts of the old Flowforum Worker (gone; the forum moved to /forum) are not shown
 			res.Posts = append(res.Posts, p)
 		}
 	}

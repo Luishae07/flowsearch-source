@@ -182,19 +182,24 @@ func remotePost(path string, body []byte, gz bool) ([]byte, error) {
 	return nil, last
 }
 
-// remoteFlush sends the finished posts (called with the lock held).
+// remoteFlush sends all waiting posts in one gzip-packed request (called with the lock held). The ingest takes at most 5000
+// posts at once, so only a larger collection is split.
 func remoteFlush() {
-	if remoteURL == "" || len(rbatch) == 0 {
+	if remoteURL == "" {
 		return
 	}
-	raw, _ := json.Marshal(rbatch)
-	var zb bytes.Buffer
-	zw := gzip.NewWriter(&zb)
-	zw.Write(raw)
-	zw.Close()
-	log.Printf("sending %d posts to the ingest (%d KB packed)", len(rbatch), zb.Len()/1024)
-	if _, err := remotePost("/api/forum/posts", zb.Bytes(), true); err != nil {
-		log.Printf("these %d posts were not accepted: %v", len(rbatch), err)
+	for len(rbatch) > 0 {
+		part := rbatch[:min(len(rbatch), 5000)]
+		raw, _ := json.Marshal(part)
+		var zb bytes.Buffer
+		zw := gzip.NewWriter(&zb)
+		zw.Write(raw)
+		zw.Close()
+		log.Printf("sending %d posts to the ingest (%d KB packed)", len(part), zb.Len()/1024)
+		if _, err := remotePost("/api/forum/posts", zb.Bytes(), true); err != nil {
+			log.Printf("these %d posts were not accepted: %v", len(part), err)
+		}
+		rbatch = rbatch[len(part):]
 	}
 	rbatch = nil
 }
@@ -205,24 +210,43 @@ func remoteUnknown(urls []string) map[string]bool {
 		return nil
 	}
 	out := map[string]bool{}
-	if len(urls) == 0 {
+	// the addresses this run has already learned to be known are not asked about again: a pass over a forum that has nothing new then costs the ingest nothing
+	var ask []string
+	for _, u := range urls {
+		if !knownHas(u) {
+			ask = append(ask, u)
+		}
+	}
+	if len(ask) == 0 {
 		return out
 	}
-	body, _ := json.Marshal(urls)
-	data, err := remotePost("/api/forum/known", body, false)
-	if err != nil {
-		log.Printf("known: %v: treating all as new", err)
-		for _, u := range urls {
-			out[u] = true
+	body, _ := json.Marshal(ask)
+	var data []byte
+	var err error
+	for try := 1; try <= 3; try++ { // a refused or failed answer is NOT "all new": wait and ask again, instead of opening every post and hammering the ingest
+		if data, err = remotePost("/api/forum/known", body, false); err == nil {
+			break
 		}
+		log.Printf("known: %v; waiting 60 seconds (try %d of 3)", err, try)
+		time.Sleep(60 * time.Second)
+	}
+	if err != nil {
+		log.Printf("known: giving up on this page for now: %v", err) // nothing is marked as known, so the next pass asks again
 		return out
 	}
 	var r struct {
 		New []string `json:"new"`
 	}
 	json.Unmarshal(data, &r)
+	isNew := map[string]bool{}
 	for _, u := range r.New {
 		out[u] = true
+		isNew[u] = true
+	}
+	for _, u := range ask {
+		if !isNew[u] {
+			knownAdd(u)
+		}
 	}
 	return out
 }

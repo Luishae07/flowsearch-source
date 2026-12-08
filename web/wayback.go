@@ -1,18 +1,67 @@
 package main
 
-// A page that shows a bot-check (see botcheck.go) gets its preview from the Wayback Machine instead: the newest saved copy of the page
-// (the internet archive's own, found through archive.org's availability API) is opened and photographed. Such a preview is marked with a
-// ".wb" file next to the picture, and the results page says "Saved copy" when you point at it. Only the page's address goes to archive.org.
+// Previews come from the Wayback Machine: the newest screenshot the Internet Archive holds of the page (it has one only
+// for some pages, and it can be old). Such a preview is marked with a ".wb" file next to the picture, and the results
+// page says "Saved copy" when you point at it. Only the page's address goes to archive.org.
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
+	"sync"
 	"time"
 )
 
-var waybackHTTP = &http.Client{Timeout: 12 * time.Second}
+var waybackHTTP = &http.Client{Timeout: 20 * time.Second}
+
+var (
+	archiveMu   sync.Mutex
+	archiveNext time.Time
+)
+
+// archiveGet asks archive.org, at most once a second.
+func archiveGet(address string) ([]byte, error) {
+	archiveMu.Lock()
+	if wait := time.Until(archiveNext); wait > 0 {
+		time.Sleep(wait)
+	}
+	archiveNext = time.Now().Add(time.Second)
+	archiveMu.Unlock()
+	req, _ := http.NewRequest("GET", address, nil)
+	req.Header.Set("User-Agent", "MySearchBot/1.0 (+https://flowsearch.org)")
+	resp, err := waybackHTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("archive.org answered %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 12<<20))
+}
+
+// archivedShot is the newest screenshot of the page (address without "https://") that the Wayback Machine holds.
+func archivedShot(page string) ([]byte, error) {
+	page = strings.TrimPrefix(strings.TrimPrefix(page, "https://"), "http://")
+	if !strings.Contains(page, "/") {
+		page += "/"
+	}
+	list, err := archiveGet("https://web.archive.org/cdx/search/cdx?url=" + url.QueryEscape("web.archive.org/screenshot/http://"+page) +
+		"&filter=mimetype:image/png&limit=-1&fastLatest=true")
+	if err != nil {
+		return nil, err
+	}
+	lines := strings.Split(strings.TrimSpace(string(list)), "\n")
+	fields := strings.Fields(lines[len(lines)-1]) // key, time, address, kind, ...
+	if len(fields) < 3 || len(fields[1]) != 14 || !strings.HasPrefix(fields[2], "http") {
+		return nil, errNoSavedCopy
+	}
+	return archiveGet("https://web.archive.org/web/" + fields[1] + "im_/" + fields[2])
+}
 
 // waybackTarget is where the newest saved copy of the page can be opened, in the form buShot takes
 // ("web.archive.org/web/<timestamp>if_/<address>", the if_ form has no archive toolbar), or "" if the archive has none.
@@ -41,20 +90,9 @@ func waybackTarget(raw string) string {
 	return "web.archive.org/web/" + c.Timestamp + "if_/" + raw
 }
 
-// savedCopyShot photographs the Wayback copy of a page; it fails if there is none or if the copy is a bot-check page too.
+// savedCopyShot: no pictures of Wayback copies are taken any more (since 2026-12-05).
 func savedCopyShot(raw string) ([]byte, error) {
-	t := waybackTarget(raw)
-	if t == "" {
-		return nil, errNoSavedCopy
-	}
-	img, err := buShot(t)
-	if err != nil {
-		return nil, err
-	}
-	if bot, _ := botCheckShot(img); bot {
-		return nil, errNoSavedCopy
-	}
-	return img, nil
+	return nil, errNoSavedCopy
 }
 
 func markSavedCopy(path string, saved bool) {

@@ -44,7 +44,8 @@ var (
 	icQueue  = make(chan iconWant, 500)
 	icOnce   sync.Once
 	icRobots = map[string]*rbFile{}
-	icClient = &http.Client{Timeout: 15 * time.Second}
+	// the picture addresses come from other servers: the guard of safeClient keeps them (and their redirects) away from this machine and the home network
+	icClient = &http.Client{Timeout: 15 * time.Second, Transport: safeClient.Transport}
 	postID   = regexp.MustCompile(`/post/(\d+)`)
 )
 

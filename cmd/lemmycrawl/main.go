@@ -335,11 +335,8 @@ func main() {
 		batch = nil
 	}
 	emit := func(p post) { // called with mu held
-		if remoteURL != "" { // -remote: a batch of 1000 posts goes to the ingest in one request
+		if remoteURL != "" { // -remote: the posts are kept until the crawl has finished, then sent all together (remoteFlush)
 			rbatch = append(rbatch, p)
-			if len(rbatch) >= 1000 {
-				remoteFlush()
-			}
 			return
 		}
 		line, _ := json.Marshal(p)

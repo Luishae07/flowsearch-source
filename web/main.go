@@ -65,9 +65,23 @@ type hit struct {
 	rec   record // title, address, description; the text stays packed until needed
 }
 
-func search(q string, de bool) (terms []string, hits []hit, total int, jevMs int64, cut int) {
+func searchMain(q string, de bool) (terms []string, hits []hit, total int, jevMs int64, cut int) {
+	t0 := time.Now()
+	defer func() { // a slow search says where the time went (the index, or reading the pages)
+		if d := time.Since(t0); d > time.Second {
+			log.Printf("slow search %q: %v in total, %d hits kept", q, d.Round(time.Millisecond), len(hits))
+		}
+	}()
 	groups, raw, tot := ix.Search(q)
+	if d := time.Since(t0); d > time.Second {
+		log.Printf("slow search %q: the index took %v for %d raw hits", q, d.Round(time.Millisecond), len(raw))
+	}
 	total = tot
+	// The index gives its best 300; the best 100 are enough for the pages of a search. Every hit that is kept costs a read from the pages file
+	// (a random read on the disk) and the checks after it, which is most of the time a new search takes after the index has answered.
+	if len(raw) > 100 {
+		raw = raw[:100]
+	}
 	for _, g := range groups {
 		terms = append(terms, g...)
 	}
@@ -91,18 +105,26 @@ func search(q string, de bool) (terms []string, hits []hit, total int, jevMs int
 			have[h.ID] = true
 		}
 		added := 0
-		tlds := []string{"com", "org", "net", "io", "dev"}
-		sites := make([][]sgindex.Hit, len(tlds)) // the five searches run at the same time (they took about 80 ms each, one after the other)
-		var swg sync.WaitGroup
-		for ti, tld := range tlds {
-			swg.Add(1)
-			go func(ti int, tld string) {
-				defer swg.Done()
-				_, sites[ti], _ = ix.Search("site:" + qt[0] + "." + tld)
-			}(ti, tld)
+		// Jev says which address is the word's own site (mainsite.go); only that one is looked up, with at most one second for it
+		var doms []string
+		if dom := jevMainSite(qt[0]); dom != "" {
+			doms = append(doms, dom)
 		}
-		swg.Wait()
-		for ti := range tlds {
+		sites := make([][]sgindex.Hit, len(doms))
+		sch := make(chan []sgindex.Hit, 1)
+		for _, dom := range doms {
+			go func(dom string) {
+				_, h, _ := ix.Search("site:" + dom)
+				sch <- h
+			}(dom)
+		}
+		for ti := range doms {
+			select {
+			case sites[ti] = <-sch:
+			case <-time.After(time.Second):
+			}
+		}
+		for ti := range doms {
 			sraw := sites[ti]
 			for k, sh := range sraw {
 				if k >= 200 || added >= 12 {
@@ -131,7 +153,7 @@ func search(q string, de bool) (terms []string, hits []hit, total int, jevMs int
 		if rec.URL == "" { // an erased page: nothing to show
 			continue
 		}
-		if isBlocked(d.Host) || adultPage(d.Host, rec.Title, rec.Description) || (de && !sgpack.GermanURL(rec.URL) && !sgpack.IsGermanText(rec.URL, rec.Title, rec.Description, rec.full())) || (!de && !isEnglish(rec) && !isSubmittedHost(d.Host)) {
+		if isBlocked(d.Host) || isPageRemoved(rec.URL, rec.Title) || adultPage(d.Host, rec.Title, rec.Description) || (de && !sgpack.GermanURL(rec.URL) && !sgpack.IsGermanText(rec.URL, rec.Title, rec.Description, rec.full())) || (!de && !isEnglish(rec) && !isSubmittedHost(d.Host)) {
 			continue
 		}
 		sc := h.Score
@@ -166,6 +188,7 @@ func search(q string, de bool) (terms []string, hits []hit, total int, jevMs int
 			}
 		}
 		sc *= quality(qt, allASCII(q), d.Host, rec)
+		sc *= hostBoost(d.Host, urlPath(rec.URL)) // Wikipedia articles (and any site in rank-boost.txt) come higher (rankboost.go)
 		hits = append(hits, hit{h.ID, sc, d, rec})
 	}
 	// a page that was stored more than once (a recrawl found it changed): only the newest version is shown
@@ -479,10 +502,10 @@ func runWith(q string, page, per int, de bool, kind string) answer {
 			a.Related = append(a.Related, strings.TrimSpace(strings.Join(words, " ")+" "+l[i].w))
 		}
 	}
-	if total < 5 && len(words) > 0 && len(words) <= 4 && len(q) <= 60 { // few results: maybe a typo
+	if len(words) > 0 && len(words) <= 4 && len(q) <= 60 { // maybe a typo (a word one edit away that is far more common, or few results)
 		fixed, changed := []string{}, false
 		for _, t := range sgindex.Tokens(strings.Join(words, " ")) {
-			if alt := ix.SpellFix(t); alt != "" {
+			if alt := dictFix(t); alt != "" { // from the dictionary (spelldict.go): instant
 				fixed, changed = append(fixed, alt), true
 			} else {
 				fixed = append(fixed, t)
@@ -566,6 +589,10 @@ func statsJSON() map[string]any {
 
 const css = `:root{color-scheme:dark light;--bg:#0b0d12;--bg2:#11141b;--card:#151923;--line:#232938;--ink:#eaedf4;--dim:#8b95a8;--acc:#ffb347;--acc-ink:#1a1204;--link:#9bcbff;--glow:rgba(255,179,71,.12);--aero1:#1f5fc4;--aero2:#0b2e6e;--aero-glass:rgba(255,255,255,.08)}
 @media (prefers-color-scheme:light){:root{--bg:#f6f4ef;--bg2:#fffdf8;--card:#fff;--line:#e3dfd6;--ink:#1b1a17;--dim:#6b665c;--acc:#c96a00;--acc-ink:#fff;--link:#1553b3;--glow:rgba(201,106,0,.12)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b0d12;--bg2:#11141b;--card:#151923;--line:#232938;--ink:#eaedf4;--dim:#8b95a8;--acc:#ffb347;--acc-ink:#1a1204;--link:#9bcbff;--glow:rgba(255,179,71,.12)}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f4ef;--bg2:#fffdf8;--card:#fff;--line:#e3dfd6;--ink:#1b1a17;--dim:#6b665c;--acc:#c96a00;--acc-ink:#fff;--link:#1553b3;--glow:rgba(201,106,0,.12)}
+.themebtn{margin-left:10px;border:1px solid var(--line);background:none;color:var(--dim);border-radius:99px;padding:2px 12px;font:inherit;font-size:12.5px;cursor:pointer}.themebtn:hover{border-color:var(--acc);color:var(--ink)}
+.t:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:radial-gradient(700px 420px at 12% -120px,rgba(31,95,196,.38),transparent 70%),radial-gradient(900px 420px at 88% -140px,var(--glow),transparent 70%),var(--bg);-webkit-font-smoothing:antialiased}
@@ -574,8 +601,11 @@ a{color:var(--link)}
 .top{position:sticky;top:0;z-index:5;background:linear-gradient(to bottom,color-mix(in srgb,var(--aero1) 55%,transparent),color-mix(in srgb,var(--aero2) 70%,transparent) 90%),color-mix(in srgb,var(--bg) 60%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid color-mix(in srgb,var(--aero1) 60%,var(--line));box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 2px 8px rgba(0,0,0,.25)}
 .bar{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr minmax(0,760px) 1fr;align-items:center;gap:20px;padding:12px 20px}
 .logo{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink);font-weight:800;letter-spacing:-.02em;font-size:21px;flex:none}
-.logo.colorful{font-family:"Comic Sans MS","Segoe UI",system-ui,sans-serif;font-size:26px;font-weight:700}
-.hero .logo.colorful{font-size:52px}
+.logo{font-size:26px;gap:0}
+.logo .lm{width:1.15em;height:1.15em;margin-right:.2em;flex:none;filter:drop-shadow(0 2px 8px rgba(255,120,60,.35))}
+.logo .lw{font-size:1em!important;letter-spacing:-.035em;line-height:1;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.logo strong{font-weight:800;color:var(--ink)}
+.logo em{font-style:normal;font-weight:500;background:linear-gradient(135deg,#ffb347,#ff5e62);-webkit-background-clip:text;background-clip:text;color:transparent}
 .dvd{position:fixed;top:0;left:0;z-index:40;pointer-events:none;font-weight:800;font-size:15px;letter-spacing:.04em;padding:8px 14px;border-radius:6px;white-space:nowrap;background:rgba(0,0,0,.35);color:#ffb347;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 .links{display:flex;gap:18px;flex:none;justify-self:end}.links a{color:var(--dim);text-decoration:none;font-size:14px}.links a:hover{color:var(--ink)}
 .sbox{position:relative;flex:1;min-width:0;display:block;margin:0}
@@ -583,7 +613,8 @@ a{color:var(--link)}
 .sbox input::placeholder{color:var(--dim)}
 .sbox input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px var(--glow)}
 .sbox button{position:absolute;right:5px;top:5px;bottom:5px;padding:0 17px;border-radius:10px;border:1px solid color-mix(in srgb,var(--aero1) 60%,black);background:linear-gradient(to bottom,color-mix(in srgb,var(--aero1) 70%,white) 0%,var(--aero1) 45%,var(--aero2) 100%);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 2px 4px rgba(0,0,0,.3)}
-.sbox button:hover{filter:brightness(1.1)}
+.sbox button{background:linear-gradient(135deg,#ffb347,#ff7a45 62%,#ff5e62);border-color:#e0702f;color:#1a1204;text-shadow:none;box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 6px 16px -8px rgba(255,94,98,.75)}
+.sbox button:hover{filter:brightness(1.08)}
 .sbox button:active{filter:brightness(.9);box-shadow:0 1px 2px rgba(0,0,0,.4) inset}
 .top{top:10px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;box-shadow:none;pointer-events:none}
 .top .bar{grid-template-columns:auto minmax(0,640px) auto;justify-content:center;padding:0 14px}
@@ -614,7 +645,8 @@ article.r .s{font-size:16px;opacity:.82}
 .hero .sbox:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 .hero .sbox button{z-index:3;right:8px;top:8px;bottom:8px;padding:0 26px;border-radius:99px}
 .lg-on .hero .sbox{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;border-color:transparent}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;max-width:860px;margin:38px auto 0;text-align:left}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;max-width:880px;margin:38px auto 0;text-align:left}
+.tiles>.tile{flex:1 1 190px;max-width:210px}
 .tile{display:block;padding:18px 20px 20px;border-radius:24px;border:1px solid var(--line);border-color:rgba(255,255,255,.18);background:var(--card);background:color-mix(in srgb,var(--card) 62%,transparent);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);color:var(--ink);text-decoration:none;box-shadow:0 14px 34px -24px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.12) inset;transition:transform .18s,border-color .18s}
 .tile:hover{transform:translateY(-3px);border-color:var(--acc)}
 .tile svg{color:var(--acc);display:block;margin-bottom:10px}
@@ -675,6 +707,9 @@ mark{background:var(--glow);box-shadow:inset 0 -2px 0 var(--acc);color:inherit;p
 .empty ul{display:inline-block;text-align:left;margin:14px 0 0;padding-left:20px}
 .foot{max-width:1100px;margin:0 auto;padding:0 20px 40px;justify-content:center;color:var(--dim);font-size:13px;display:flex;gap:16px;flex-wrap:wrap}
 .foot a{color:var(--dim)}
+.foot{display:block}.fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:22px 28px;padding:26px 0 8px;border-top:1px solid var(--line);text-align:left}
+.fcols>div{display:flex;flex-direction:column;gap:7px;align-items:flex-start}.fcols b{color:var(--ink);font-size:13px;letter-spacing:.02em}.fcols span{line-height:1.45}
+.fcols a{text-decoration:none}.fcols a:hover{color:var(--acc)}.fbase{text-align:center;margin:14px 0 0;font-size:12.5px}
 .changelog{list-style:none;padding:0;margin:20px 0;display:flex;flex-direction:column;gap:14px;max-width:700px}
 .changelog li{display:flex;gap:16px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .changelog time{color:var(--acc);font-size:13px;white-space:nowrap;min-width:90px}
@@ -692,6 +727,30 @@ code,pre{background:var(--card);border:1px solid var(--line);border-radius:8px;p
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`
 
 const uiJS = `(function(){
+  // the colour theme: auto (follows the device), light or dark, remembered in this browser only
+  const b=document.getElementById('themebtn');
+  if(b){
+    const cur=()=>{try{const t=localStorage.getItem('theme');return t==='light'||t==='dark'?t:'auto'}catch(e){return 'auto'}};
+    const paint=()=>{b.textContent='Theme: '+cur()};
+    paint();
+    b.onclick=()=>{const n={auto:'light',light:'dark',dark:'auto'}[cur()];
+      try{if(n==='auto')localStorage.removeItem('theme');else localStorage.setItem('theme',n)}catch(e){}
+      if(n==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=n;paint()};
+  }
+})();
+(function(){
+  // on a results page, j and k move from result to result (Enter opens the one in focus)
+  const rs=()=>[].slice.call(document.querySelectorAll('article.r a.t'));
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName))return;
+    if(e.key!=='j'&&e.key!=='k')return;
+    const l=rs();if(!l.length)return;
+    let i=l.indexOf(document.activeElement);
+    i=e.key==='j'?Math.min(l.length-1,i+1):Math.max(0,i<0?0:i-1);
+    e.preventDefault();l[i].focus();l[i].scrollIntoView({block:'center',behavior:'smooth'});
+  });
+})();
+(function(){
   const konami=[38,38,40,40,37,39,37,39,66,65];let ki=0;
   document.addEventListener('keydown',e=>{
     ki=(e.keyCode===konami[ki])?ki+1:0;
@@ -708,7 +767,7 @@ const uiJS = `(function(){
 (function(){
   const tl=document.getElementById('tagline');
   if(tl){
-    const lines=['Ever felt like the internet isn\'t fun anymore? We made our own.','A search engine we made ourselves: its own crawler, its own index, its own ranking.','3M+ pages. Zero databases. One very stubborn server.','Built from scratch because we felt like it.','No ads, no tracking, no SQLite - just us and some JSONL files.'];
+    const lines=['Ever felt like the internet isn\'t fun anymore? We made our own.','A search engine we made ourselves: its own crawler, its own index, its own ranking.','Over 60 million pages, one very stubborn server.','Built from scratch because we felt like it.','No ads, no tracking, no SQLite - just us and some JSONL files.'];
     tl.textContent=lines[Math.floor(Math.random()*lines.length)];
   }
 })();
@@ -775,23 +834,22 @@ document.addEventListener('keydown',e=>{
   const t=document.activeElement&&document.activeElement.tagName;
   if(e.key==='/'&&t!=='INPUT'&&t!=='TEXTAREA'){e.preventDefault();const i=document.querySelector('.sbox input');if(i){i.focus();i.select()}}
   if(e.key==='Escape'&&t==='INPUT')document.activeElement.blur();
-});
-// When Flowsearch is shown in a frame on its fixed address (https://luishae07.github.io/flowsearch/), tell that page where we are, so that its address
-// bar follows (the message goes only to that one address), and let links to other websites open in the whole window, because most sites refuse to be framed.
-if(window.parent!==window){
-  const tell=()=>{try{parent.postMessage({flowsearch:1,path:location.pathname+location.search+location.hash,title:document.title},'https://luishae07.github.io')}catch(e){}};
-  tell();addEventListener('popstate',tell);addEventListener('hashchange',tell);addEventListener('load',tell);
-  document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&a.host&&a.host!==location.host&&!a.target)a.target='_top'},true);
-}`
+});`
 
-const svgIcon = `<link rel=icon href=/favicon.svg><link rel=search type="application/opensearchdescription+xml" title="Flowsearch" href=/opensearch.xml>`
+const svgIcon = `<script>try{var th=localStorage.getItem('theme');if(th==='light'||th==='dark')document.documentElement.dataset.theme=th}catch(e){}</script><link rel=icon href=/favicon.svg><link rel=manifest href=/manifest.webmanifest><link rel=search type="application/opensearchdescription+xml" title="Flowsearch" href=/opensearch.xml>`
 
 func shell(title, inner string) string {
-	return fmt.Sprintf(`<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="dark light"><title>%s</title>%s<style>%s</style></head><body>%s<footer class=foot><span>Flowsearch</span><a href=/live>Live stats</a><a href=/screenshots>Screenshots</a><a href=/wall>Screenshot wall</a><a href=/quiz>Guess the website</a><a href=/compare>Compare</a><a href=/tools>Tools</a><a href=/more>More</a><a href=/looks>Search by looks</a><a href=/minecraft>Minecraft PvP</a><a href=/settings>Settings</a><a href=/news>News</a><a href=/privacy>Privacy</a><a href=/status>Status</a><a href=/classic>Classic look</a><a href=/api>For developers</a><a href=/webmaster>For site owners</a><a href=/de>Deutsch</a><span>an independent search engine</span></footer><script>%s</script></body></html>`,
-		html.EscapeString(title), svgIcon, css+uiCSS, inner, uiJS)
+	return fmt.Sprintf(`<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="dark light"><title>%s</title>%s<style>%s</style></head><body>%s<footer class=foot><div class=fcols><div><b>Flowsearch</b><span>An independent, open source search engine.</span><a href=/about>About</a><a href=/news>News</a><a href=/status>Status</a></div><div><b>Explore</b><a href=/wrapped>Wrapped 2026</a><a href=/scroll>Scroll</a><a href=/screenshots>Screenshots</a><a href=/live>Live stats</a><a href=/streets>Street map</a><a href=/compare>Compare</a><a href=/tools>Tools</a><a href=/more>More</a></div><div><b>Build with it</b><a href=/developers>API</a><a href=/data>Data dumps</a><a href=https://mcp.flowsearch.org>MCP server</a><a href=https://github.com/Luishae07/flowsearch-source>Source code</a><a href=/account>API keys</a></div><div><b>Site owners</b><a href=/webmaster>Webmaster tools</a><a href=/webmaster/remove>Remove personal info</a></div><div><b>Legal</b><a href=/privacy>Privacy</a><a href=/terms>Terms</a><a href=/impressum.txt>Impressum</a><a href=/settings>Settings</a><a href="/de?set=1" rel=nofollow>Deutsch</a></div></div><p class=fbase>© 2026 Luishae07 · flowsearch.org · open source under the AGPL-3.0<button class=themebtn id=themebtn type=button aria-label="Colour theme">Theme: auto</button></p></footer><script>%s</script></body></html>`,
+		html.EscapeString(title), svgIcon+metaFor(title), css+uiCSS+novaCSS+fontCSS, inner, uiJS)
 }
 
+// The logo: a search lens whose inside is a flowing wave, and the name in two weights ("Flow" bold, "search" light in the amber to coral gradient).
+const logoMark = `<svg class=lm viewBox="0 0 32 32" aria-hidden=true><defs><linearGradient id=lmg x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#ffb347"/><stop offset=1 stop-color="#ff5e62"/></linearGradient></defs><circle cx=14 cy=14 r=9 fill=none stroke="url(#lmg)" stroke-width=3.2 /><path d="M8.6 14c1.9-3.2 3.7-3.2 5.4 0s3.5 3.2 5.4 0" fill=none stroke="url(#lmg)" stroke-width=2.4 stroke-linecap=round /><path d="M21 21l7 7" stroke="url(#lmg)" stroke-width=3.6 stroke-linecap=round /></svg>`
+
+// The Google-like logo of the earlier look: every letter in its own colour.
 var logoColors = []string{"#4285F4", "#EA4335", "#FBBC05", "#4285F4", "#34A853", "#EA4335", "#4285F4", "#34A853", "#EA4335", "#FBBC05"}
+
+const logoColorCSS = `.logo.colorful{font-family:"Comic Sans MS","Segoe UI",system-ui,sans-serif;font-size:26px;font-weight:700;text-decoration:none}.hero .logo.colorful{font-size:52px}`
 
 func logoHTML() string {
 	var b strings.Builder
@@ -814,7 +872,7 @@ func searchForm(q, placeholder string, focus bool) string {
 
 // page is the layout for every page except the home page: a sticky header with a small search box.
 func page(title, q, body string) string {
-	return shell(title, `<header class=top><div class=bar>`+logoHTML()+searchForm(q, "Search Flowsearch", q == "")+`<nav class=links><a href=/chat>AI mode</a><a href="/surprise?pick=page">Surprise me</a><a href=/more>More</a><a href=/settings>Settings</a></nav></div></header><main class=wrap>`+body+`</main>`)
+	return shell(title, novaWrap(q, body, false))
 }
 
 func hueOf(host string) int { return int(crc32.ChecksumIEEE([]byte(host)) % 360) }
@@ -858,9 +916,9 @@ func homeBody(r *http.Request, withDVD bool, maxSites int) string {
 		dvd = `<div id=dvd class=dvd>OVER ` + pagesBanner(st["pages"].(int)) + ` PAGES INDEXED</div>`
 	}
 	return dvd + `<main class="wrap hero">` + logoHTML() +
-		`<p class=tag id=tagline>Search the web without being tracked. Ask a question and get an answer with sources.</p>` +
+		`<p class=tag id=tagline>` + homeTagline() + `</p>` +
 		searchForm("", "Search the web", true) +
-		homeTiles + `<form class=lucky action=/surprise method=get id=sformstyle="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center"><select name=pick id=spick aria-label="What to be surprised with" style="padding:9px 12px;border-radius:10px;max-width:100%"><option value=page>A random page</option><option value=amazon>Amazon (amazon.com)</option><option value=products>Amazon Germany products</option><option value=youtube>YouTube video</option><option value=music>Random music</option><option value=mace>Minecraft mace PvP</option><option value=minecraft>Minecraft PvP</option><option value=connector>Claude MCP connector</option><option value=site>A site I type…</option></select><input name=site id=ssite placeholder="a site, like wikipedia.org" aria-label="Site" autocomplete=off spellcheck=false hidden style="padding:8px 12px;border-radius:10px;min-width:200px"><button class=chip type=submit>Surprise me</button><a class=chip href=/surprise-bookmarklet>Get the "Another one" button</a></form><script>(function(){var s=document.getElementById('spick'),i=document.getElementById('ssite');function f(){i.hidden=s.value!=='site';if(!i.hidden)i.focus()}s.addEventListener('change',f);try{var k=localStorage.getItem('surprise_pick');if(k&&s.querySelector('option[value='+k+']'))s.value=k;f()}catch(e){}document.getElementById('sform').addEventListener('submit',function(){try{localStorage.setItem('surprise_pick',s.value)}catch(e){}if(s.value!=='site')i.disabled=true})})()</script>` +
+		homeTilesNow() + `<form class=lucky action=/surprise method=get id=sformstyle="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center"><select name=pick id=spick aria-label="What to be surprised with" style="padding:9px 12px;border-radius:10px;max-width:100%"><option value=page>A random page</option><option value=amazon>Amazon (amazon.com)</option><option value=products>Amazon Germany products</option><option value=youtube>YouTube video</option><option value=music>Random music</option><option value=mace>Minecraft mace PvP</option><option value=minecraft>Minecraft PvP</option><option value=connector>Claude MCP connector</option><option value=site>A site I type…</option></select><input name=site id=ssite placeholder="a site, like wikipedia.org" aria-label="Site" autocomplete=off spellcheck=false hidden style="padding:8px 12px;border-radius:10px;min-width:200px"><button class=chip type=submit>Surprise me</button><a class=chip href=/surprise-bookmarklet>Get the "Another one" button</a></form><script>(function(){var s=document.getElementById('spick'),i=document.getElementById('ssite');function f(){i.hidden=s.value!=='site';if(!i.hidden)i.focus()}s.addEventListener('change',f);try{var k=localStorage.getItem('surprise_pick');if(k&&s.querySelector('option[value='+k+']'))s.value=k;f()}catch(e){}document.getElementById('sform').addEventListener('submit',function(){try{localStorage.setItem('surprise_pick',s.value)}catch(e){}if(s.value!=='site')i.disabled=true})})()</script>` +
 		`<div class=try><h4>Try searching for</h4><div class=chips>` + tries.String() + `</div></div>` + forumsTrendingHTML() +
 		fmt.Sprintf(`<div class=sites><h4>Popular websites</h4><div class=chips>%s</div></div>`, chips.String()) +
 		fmt.Sprintf(`<p class=stats><b>%s</b> pages from <b>%s</b> websites · press <span class=hint>/</span> to start searching</p></main>`, humanN(st["pages"].(int)), humanN(st["sites"].(int)))
@@ -868,11 +926,17 @@ func homeBody(r *http.Request, withDVD bool, maxSites int) string {
 
 func home(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
-		http.NotFound(w, r)
+		if to := shortTarget(r.URL.Path[1:]); to != "" { // a short link made in the webmaster tools (shortlinks.go)
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("X-Robots-Tag", "noindex")
+			http.Redirect(w, r, to, http.StatusFound)
+			return
+		}
+		notFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, shell("Flowsearch", homeBody(r, dvdSetting(w, r), 0)+glassJS))
+	fmt.Fprint(w, shell("Flowsearch", novaHome(r, dvdSetting(w, r)))) // NOVA: the new home page (nova.go)
 }
 
 // pagesBanner rounds the number of pages down for the banner: 56961612 -> "56 MILLION", 640000 -> "640 THOUSAND".
@@ -917,7 +981,7 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if limited(r) {
 		w.WriteHeader(429)
-		fmt.Fprint(w, page(q, q, `<div class=empty><h2>Slow down a little</h2><p>That was a lot of searches in a minute. Try again in a moment.</p></div>`))
+		fmt.Fprint(w, page(q, q, `<div class=empty><h2>Slow down a little</h2><p>That was a lot of searches in a minute. Try again in a moment.</p><p>Collecting results with a program? Do not scrape the search: use the <a href="/data">daily data dump</a> or a <a href="/developers#keys">free API key</a>.</p></div>`))
 		return
 	}
 	if lq := strings.ToLower(strings.TrimSpace(q)); lq == "do a barrel roll" || lq == "askew" || lq == "tilt" {
@@ -937,6 +1001,12 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 	} else if t == "stack" {
 		stackSearch(w, r, q)
 		return
+	} else if t == "packages" {
+		packagesSearch(w, r, q)
+		return
+	} else if t == "webcams" {
+		webcamsSearch(w, r, q)
+		return
 	} else if t == "videos" || t == "shopping" {
 		tabSearch(w, r, q, t)
 		return
@@ -945,6 +1015,16 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 	go func() { vch <- jevVertical(q) }()
 	kind := r.URL.Query().Get("kind")
 	a := adultScrub(runWith(q, pg, per, isDE(r), kind))
+	// Like Google: a search that finds (almost) nothing and has an obvious spelling fix is run again with the fix, and the page says so
+	// ("Showing results for ..." and a link to search for exactly what was typed, exact=1). With a few more results it only suggests ("Did you mean").
+	origQ := ""
+	if a.DidYouMean != "" && r.URL.Query().Get("exact") != "1" {
+		fixed := a.DidYouMean
+		if b := adultScrub(runWith(fixed, pg, per, isDE(r), kind)); (a.Total <= 2 && b.Total > a.Total || b.Total >= a.Total*3 && b.Total > 20) && !adultQuery(fixed) {
+			origQ, q, a = q, fixed, b
+			a.DidYouMean = ""
+		}
+	}
 	link := func(query string, page int) string {
 		if page > 1 {
 			return fmt.Sprintf("/search?q=%s&page=%d", url.QueryEscape(query), page) + kindParam(kind)
@@ -955,23 +1035,28 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 	if pg == 1 && kind == "" && !strings.Contains(strings.ToLower(q), "site:") {
 		scard = spaceCard(q) // a planet, the Moon or the Sun: NASA's map and a few facts
 		if scard == "" {
-			scard = instantCard(q) // an instant answer: a calculation, a unit, the time in a city, dice, a colour, a password ...
+			scard = weatherCard(q, isDE(r)) // "weather in ...": the weather there
+		}
+		if scard == "" {
+			scard = toolSlot(q) // an instant answer (a calculation, a unit, the time in a city, dice, a colour, a password ...): made in the visitor's browser
 		}
 	}
 	var b strings.Builder
-	if a.DidYouMean != "" {
-		b.WriteString(fmt.Sprintf(`<p class=dym>Did you mean <a href="%s"><b>%s</b></a>?</p>`, link(a.DidYouMean, 1), html.EscapeString(a.DidYouMean)))
+	if origQ != "" {
+		b.WriteString(fmt.Sprintf(`<p class="dym sx-note">Showing results for <b>%s</b> · <a href="/search?q=%s&amp;exact=1%s">search instead for %s</a></p>`, html.EscapeString(q), url.QueryEscape(origQ), kindParam(kind), html.EscapeString(origQ)))
+	} else if a.DidYouMean != "" {
+		b.WriteString(fmt.Sprintf(`<p class="dym sx-note">Did you mean <a href="%s"><b>%s</b></a>?</p>`, link(a.DidYouMean, 1), html.EscapeString(a.DidYouMean)))
 	}
 	if a.Total == 0 {
 		b.WriteString(scard)
-		b.WriteString(`<div class=empty><h2>Nothing found for “` + html.EscapeString(q) + `”</h2><p>Some things to try:</p><ul><li>check the spelling, or use fewer words</li><li>search one site: <code>site:ffmpeg.org codec</code></li><li>try a more general word</li></ul></div>`)
+		b.WriteString(`<div class="empty sx-empty"><h2>Nothing found for “` + html.EscapeString(q) + `”</h2><p>Some things to try:</p><ul><li>check the spelling, or use fewer words</li><li>search one site: <code>site:ffmpeg.org codec</code></li><li>try a more general word</li></ul></div>`)
 	} else {
 		about := "About "
 		if a.Total < 100 {
 			about = ""
 		}
 		b.WriteString(tabNav(q, ""))
-		b.WriteString(fmt.Sprintf(`<p class=meta>%s%s results · %.3f seconds%s</p>`, about, commas(a.Total), float64(a.TookMs)/1000, jevNote(a.JevMs, a.JevCut)))
+		b.WriteString(fmt.Sprintf(`<p class="meta sx-meta">%s%s results · %.3f seconds%s</p>`, about, commas(a.Total), float64(a.TookMs)/1000, jevNote(a.JevMs, a.JevCut)))
 		if len(a.Narrow) > 1 {
 			b.WriteString(`<p class=narrow>Narrow to `)
 			for i, h := range a.Narrow {
@@ -985,8 +1070,11 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 		b.WriteString(scard)
 	}
 	vblock := ""
-	if vk := <-vch; vk != "" && pg == 1 && a.Total > 0 && !strings.Contains(strings.ToLower(q), "site:") {
+	vk := <-vch
+	if vk != "" && pg == 1 && a.Total > 0 && !strings.Contains(strings.ToLower(q), "site:") {
 		vblock = verticalBlock(r, q, vk)
+	} else if vk == "" && pg == 1 && a.Total > 0 && !strings.Contains(strings.ToLower(q), "site:") && forumBoxFits(q) {
+		vblock = verticalBlock(r, q, "forums") // Jev chose no box (or did not answer), but the forums have many posts about exactly this
 	}
 	for ri, x := range a.Results {
 		if ri == 4 && vblock != "" { // like Google: after the first web results
@@ -1013,6 +1101,7 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 			pill = `<span class=pill>wiki</span>`
 		}
 		pill += `<a href="/site/` + url.PathEscape(host) + `" title="About this website: its screenshot, its pages, a new screenshot" style="margin-left:8px;color:var(--dim);text-decoration:none;font-size:14px">ⓘ</a>` // the way to the page of the website
+		pill += trackBadge(host) // the privacy grade A-G of the site, once it has been measured in the background (trackrate.go); nothing until then
 		// the preview shows the page the result opens; until that one has been taken, the site's front page (if there is one)
 		shot := ""
 		pk := pageShotKey(x.URL)
@@ -1024,12 +1113,12 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 			}
 			queueResultShot(x.URL, host, x.Title, x.Snippet) // take this very page in the background, for the next search
 		}
-		b.WriteString(fmt.Sprintf(`<article class=r>`+shot+`<div class=site>%s<b>%s</b><i>%s</i>%s</div><a class=t href="%s" rel="noopener noreferrer">%s</a><p class=s>%s</p></article>`,
+		b.WriteString(fmt.Sprintf(`<article class="r nv-r">`+shot+`<div class=nv-body><div class=site>%s<b>%s</b><i>%s</i>%s</div><a class=t href="%s" rel="noopener noreferrer">%s</a><p class=s>%s</p></div></article>`,
 			avatar(x.Host), html.EscapeString(host), html.EscapeString(crumb), pill, html.EscapeString(x.URL), highlight(x.Title, a.terms), highlight(x.Snippet, a.terms)))
 	}
 	b.WriteString(vblock) // fewer than 5 web results: the box comes last
 	if a.Pages > 1 {
-		b.WriteString(`<nav class=pager aria-label=Pages>`)
+		b.WriteString(`<nav class="pager sx-pager" aria-label=Pages>`)
 		if pg > 1 {
 			b.WriteString(fmt.Sprintf(`<a class=pbtn href="%s">&larr;</a>`, link(q, pg-1)))
 		}
@@ -1046,7 +1135,7 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 		b.WriteString(`</nav>`)
 	}
 	if len(a.Related) > 0 {
-		b.WriteString(`<div class=related><h4>Related searches</h4><div class=chips2>`)
+		b.WriteString(`<div class="related sx-related"><h4>Related searches</h4><div class=chips2>`)
 		for _, rq := range a.Related {
 			b.WriteString(fmt.Sprintf(`<a class=chip href="%s">%s</a>`, link(rq, 1), html.EscapeString(rq)))
 		}
@@ -1074,22 +1163,32 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 	}
 	mapJS := ""
 	if pg == 1 && !strings.Contains(strings.ToLower(q), "site:") {
-		mapJS = `<link rel=stylesheet href="/flowcdn/vendor/leaflet/leaflet.min.css">
-<script src="/flowcdn/vendor/leaflet/leaflet.min.js"></script>
-<style>.mapcard{padding:0;overflow:hidden}.mapcard .mm{height:220px;width:100%}.mapcard .mm .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9)}.mapcard .mn{padding:12px 16px;font-size:14px;color:var(--dim)}</style>
+		mapJS = `<style>.mapcard .cesium-widget-credits{display:none!important}</style>
+<style>.mapcard{padding:0;overflow:hidden}.mapcard .mm{height:320px;width:100%;background:#0b1220}.mapcard .mn{padding:12px 16px;font-size:14px;color:var(--dim)}.mapcard .mc{padding:0 16px 10px;font-size:11px;color:var(--dim)}.mapcard .m3{padding:2px 16px 12px;font-size:13px}.mapcard .m3 .mh{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:2px 0 4px}.mapcard .m3 a{display:block;color:var(--link);padding:3px 0;text-decoration:none}.mapcard .m3 a:hover{text-decoration:underline}.mapcard .m3 small{display:block;color:var(--dim);font-size:11.5px}</style>
 <script>(function(){
   const lay=document.querySelector('.layout');if(!lay)return;
   fetch('/api/geocode?q='+encodeURIComponent(lay.dataset.q)).then(r=>r.json()).then(g=>{
-    if(!g.found||typeof L==='undefined')return;
+    if(!g.found)return;
     const a=document.createElement('aside');a.className='kp mapcard';
     const div=document.createElement('div');div.className='mm';a.append(div);
     const n=document.createElement('div');n.className='mn';n.textContent=g.name;a.append(n);
+    const cr=document.createElement('div');cr.className='mc';cr.textContent='Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community';a.append(cr);
     lay.querySelector('.side').prepend(a);
     const lat=parseFloat(g.lat),lon=parseFloat(g.lon);
-    const map=L.map(div,{zoomControl:false,attributionControl:false}).setView([lat,lon],12);
-    // the OpenStreetMap tiles come from our own maps app (its disk cache), inverted via CSS for a dark look
-    L.tileLayer('/flowcdn/tiles/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-    L.marker([lat,lon]).addTo(map);
+    // the 3D models of this place (photo meshes and Esri scenes of the Mesh Atlas), each one opens the atlas at the place
+    fetch('/api/scans/near?lat='+lat+'&lon='+lon).then(r=>r.json()).then(s=>{
+      if(!s.scans||!s.scans.length)return;
+      const b=document.createElement('div');b.className='m3';
+      const h=document.createElement('div');h.className='mh';h.textContent='3D models of this place';b.append(h);
+      for(const x of s.scans){
+        const l=document.createElement('a');l.href=x.url;l.target='_blank';l.rel='noopener';l.textContent=x.title+' →';
+        const k=document.createElement('small');k.textContent=x.kind+(x.owner?' · '+x.owner:'');l.append(k);b.append(l);
+      }
+      a.append(b);
+    }).catch(()=>{});
+    // the same engine as mesh.flowsearch.org: the atlas itself (Esri imagery, 3D photo meshes, terrain), opened at this place without its panels
+    const fr=document.createElement('iframe');fr.src='https://mesh.flowsearch.org/embed.html?lon='+lon+'&lat='+lat+'&h=900';
+    fr.loading='lazy';fr.title='3D map of '+g.name;fr.allow='fullscreen';fr.style.cssText='width:100%;height:100%;border:0;display:block';div.append(fr);
   }).catch(()=>{});
 })();</script>`
 	}
@@ -1101,7 +1200,7 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
   let aioff=false;try{aioff=localStorage.getItem('ai')==='off'}catch(e){}
   const flip=v=>{try{localStorage.setItem('ai',v)}catch(e){}location.reload()};
   if(aioff){
-    const o=document.createElement('p');o.className='aioff';o.append('AI summary is off \u00b7 ');
+    const o=document.createElement('p');o.className='aioff';o.append('Answer box is off \u00b7 ');
     const t=document.createElement('a');t.href='#';t.textContent='turn on';t.onclick=e=>{e.preventDefault();flip('on')};o.append(t);
     const res=lay.querySelector('.results');res.insertBefore(o,res.firstChild);return;
   }
@@ -1125,15 +1224,15 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
     const rd=r.body.getReader(),dec=new TextDecoder();let buf='',txt='',fin=false;
     const box=src=>{
       const a=document.createElement('section');a.className='ai';
-      const h=document.createElement('h4');h.textContent='AI summary';
+      const h=document.createElement('h4');h.textContent='Answer';
       const tg=document.createElement('a');tg.className='aitog';tg.href='#';tg.textContent='turn off';tg.onclick=e=>{e.preventDefault();flip('off')};h.append(tg);
       p=document.createElement('div');p.className='aitext';
       const s=document.createElement('div');s.className='srcs';
       for(const x of src){const l=document.createElement('a');l.href=x.url;l.target='_blank';l.rel='noopener noreferrer';l.textContent=x.title.length>40?x.title.slice(0,40)+'\u2026':x.title;s.append(l)}
-      const m=document.createElement('small');m.textContent='Written by AI. It can be wrong.';
+      const m=document.createElement('small');m.textContent=(src.length>1?src.length+' pages say the same. ':'')+'The quote is word for word from the first page linked. Not written by AI.';
       a.append(h,p,s,m);
-      // typewriter: the text is shown slowly, even when the AI has already finished
-      let n=0;const tm=setInterval(()=>{const t=clean(txt);if(n<t.length){n=Math.min(t.length,n+1+Math.floor((t.length-n)/120));render(t.slice(0,n))}else if(fin)clearInterval(tm)},28);
+      // the quoted passage arrives whole, so it is shown at once
+      let n=0;const tm=setInterval(()=>{const t=clean(txt);if(n<t.length){n=t.length;render(t)}else if(fin)clearInterval(tm)},28);
       const res=lay.querySelector('.results');res.insertBefore(a,res.firstChild);
     };
     for(;;){
@@ -1208,6 +1307,7 @@ var geoClient = &http.Client{Timeout: 4 * time.Second}
 // apiGeocode asks OpenStreetMap's Nominatim whether the query looks like a place (address, city,
 // country...). Used to show a dark-mode OSM map card next to search results.
 func apiGeocode(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Access-Control-Allow-Origin", "*") // the upload page of the earth (earth.flowsearch.org/models) looks up places here
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=600")
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
@@ -1264,134 +1364,10 @@ func apiCard(w http.ResponseWriter, r *http.Request) {
 	io.Copy(w, io.LimitReader(resp.Body, 1<<20))
 }
 
-func apiSearch(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	q, pg, per := params(r)
-	if q == "" {
-		w.WriteHeader(400)
-		fmt.Fprint(w, `{"error":"missing q"}`)
-		return
-	}
-	if limited(r) {
-		w.WriteHeader(429)
-		fmt.Fprint(w, `{"error":"too many requests"}`)
-		return
-	}
-	if adultQuery(q) {
-		json.NewEncoder(w).Encode(answer{Query: q, Results: []result{}})
-		return
-	}
-	json.NewEncoder(w).Encode(adultScrub(run(q, pg, per, isDE(r))))
-}
-
 func apiStats(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	json.NewEncoder(w).Encode(statsJSON())
-}
-
-const apiCSS = `<style>
-.api{max-width:860px;margin:0 auto}
-.api h1{font-size:34px;letter-spacing:-.02em;margin:6px 0 6px}
-.api .lead{color:var(--dim);font-size:18px;margin:0 0 20px;max-width:38em}
-.facts{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}
-.facts span{background:var(--card);background:color-mix(in srgb,var(--card) 55%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 16px;font-size:14px;color:var(--dim)}
-.facts b{color:var(--ink)}
-.ep{background:var(--card);background:color-mix(in srgb,var(--card) 62%,transparent);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);border:1px solid rgba(255,255,255,.16);border-radius:24px;padding:22px 24px;margin:0 0 18px;box-shadow:0 18px 44px -30px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.1) inset}
-.ep h2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px;font-size:20px;font-weight:600}
-.verb{font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.05em;background:var(--acc);color:var(--acc-ink);border-radius:7px;padding:3px 9px}
-.verb.ws{background:#3ecf8e;color:#06281a}
-.ep .path{font:600 17px ui-monospace,SFMono-Regular,Menlo,monospace}
-.ep p{margin:6px 0 12px;color:var(--dim)}
-.ep table{width:100%;border-collapse:collapse;margin:0 0 14px;font-size:15px}
-.ep th{text-align:left;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);font-weight:600;padding:0 10px 6px 0}
-.ep td{padding:7px 10px 7px 0;border-top:1px solid var(--line);vertical-align:top}
-.ep td:first-child{font:600 14px ui-monospace,Menlo,monospace;white-space:nowrap}
-.code{position:relative;margin:0 0 12px}
-.code pre{margin:0;padding:14px 16px;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow-x:auto;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
-.copy{position:absolute;top:8px;right:8px;background:var(--card);color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font:12px system-ui;cursor:pointer}
-.copy:hover{color:var(--ink);border-color:var(--acc)}
-.try{display:flex;gap:8px;margin:4px 0 10px;flex-wrap:wrap}
-.try input{flex:1;min-width:200px;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:99px;padding:10px 18px;font:inherit}
-.try input:focus{outline:none;border-color:var(--acc)}
-.try button{background:var(--acc);color:var(--acc-ink);border:0;border-radius:99px;padding:0 24px;font:inherit;font-weight:700;cursor:pointer}
-.out{max-height:340px;overflow:auto}
-.api details{margin:0 0 14px}.api summary{cursor:pointer;color:var(--dim);font-size:14px}
-</style>`
-
-const apiJS = `<script>
-(function(){
-  const base=location.origin;
-  document.querySelectorAll('[data-base]').forEach(e=>{e.textContent=e.textContent.replace('WSORIGIN',base.replace(/^http/,'ws')).replace('ORIGIN',base)});
-  document.querySelectorAll('.code').forEach(c=>{
-    const b=document.createElement('button');b.className='copy';b.textContent='Copy';
-    b.onclick=()=>{navigator.clipboard.writeText(c.querySelector('pre').textContent).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})};
-    c.append(b);
-  });
-  const q=document.getElementById('tryq'),go=document.getElementById('trygo'),out=document.getElementById('tryout');
-  async function run(){
-    out.textContent='Loading…';
-    try{const r=await fetch('/api/search?per=3&q='+encodeURIComponent(q.value));const j=await r.json();out.textContent=JSON.stringify(j,null,2)}
-    catch(e){out.textContent='Request failed'}
-  }
-  go.onclick=run;q.addEventListener('keydown',e=>{if(e.key==='Enter')run()});
-  run();
-})();
-</script>`
-
-func apiDocs(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	body := apiCSS + `<div class=api>
-` + pageHead("Flowsearch for developers", "Search, suggestions and live statistics as plain JSON. No key, no sign-up.") + `
-<div class=facts><span><b>120</b> searches a minute per address</span><span>JSON over <b>HTTPS</b> or HTTP</span><span><b>CORS</b> open: call it from any page</span><span>English pages only</span></div>
-
-<section class=ep>
-<h2><span class=verb>GET</span><span class=path>/api/search</span></h2>
-<p>Find pages. Results are ranked best first. Put <code>site:example.com</code> in the query to search one site.</p>
-<table><tr><th>Parameter</th><th>Meaning</th></tr>
-<tr><td>q</td><td>The search. Required, up to 200 characters.</td></tr>
-<tr><td>page</td><td>Page of results, 1 to 10. Default 1.</td></tr>
-<tr><td>per</td><td>Results per page, 1 to 50. Default 10.</td></tr></table>
-<div class=code><pre data-base>curl "ORIGIN/api/search?q=linux+kernel&amp;per=3"</pre></div>
-<div class=try><input id=tryq value="linux kernel" aria-label="Try a search"><button id=trygo>Try it</button></div>
-<div class="code out"><pre id=tryout>…</pre></div>
-<details><summary>What the fields mean</summary><table>
-<tr><td>total</td><td>How many pages match.</td></tr><tr><td>pages</td><td>Pages of results you can open (at most 10).</td></tr>
-<tr><td>took_ms</td><td>How long the search took.</td></tr><tr><td>results[].snippet</td><td>The text around the match.</td></tr>
-<tr><td>did_you_mean</td><td>A better spelling, when few pages match.</td></tr><tr><td>related</td><td>Related searches.</td></tr></table></details>
-</section>
-
-<section class=ep>
-<h2><span class=verb>GET</span><span class=path>/api/suggest</span></h2>
-<p>Complete the last word of what is being typed. Returns up to 8 suggestions.</p>
-<table><tr><th>Parameter</th><th>Meaning</th></tr><tr><td>q</td><td>What has been typed so far.</td></tr></table>
-<div class=code><pre data-base>curl "ORIGIN/api/suggest?q=kern"
-["kernel","kernels", ...]</pre></div>
-</section>
-
-<section class=ep>
-<h2><span class=verb>GET</span><span class=path>/api/card</span></h2>
-<p>The Wikipedia-style summary card for a search, from our own wiki. <code>found</code> is false when there is nothing that fits.</p>
-<table><tr><th>Parameter</th><th>Meaning</th></tr><tr><td>q</td><td>The search.</td></tr></table>
-<div class=code><pre data-base>curl "ORIGIN/api/card?q=linux+kernel"
-{"found":true,"title":"Linux kernel","extract":"...","thumb":"...","url":"..."}</pre></div>
-</section>
-
-<section class=ep>
-<h2><span class=verb>GET</span><span class=path>/api/stats</span></h2>
-<p>How big the index is and how fast it is growing: pages, sites, words, pages per minute and per hour, pages this run and the biggest sites.</p>
-<div class=code><pre data-base>curl "ORIGIN/api/stats"</pre></div>
-</section>
-
-<section class=ep>
-<h2><span class="verb ws">WS</span><span class=path>/ws/stats</span></h2>
-<p>The same numbers pushed live over a WebSocket, a few bytes the moment pages are added. This is what the <a href=/live>Live</a> page uses.</p>
-<div class=code><pre data-base>const ws = new WebSocket("WSORIGIN/ws/stats");
-ws.onmessage = e => console.log(JSON.parse(e.data));</pre></div>
-</section>
-</div>` + apiJS
-	fmt.Fprint(w, page("API - Flowsearch", "", body))
 }
 
 func main() {
@@ -1407,7 +1383,6 @@ func main() {
 	go rateKeeper()
 	log.Printf("Flowsearch: %d pages in the on-disk index, listening on :8812", ix.NDocs())
 	http.HandleFunc("/", home)
-	http.HandleFunc("/mobile", mobilePage)
 	http.HandleFunc("/search", searchPage)
 	http.HandleFunc("/surprise", surprise)
 	http.HandleFunc("/surprise-bookmarklet", surpriseBookmarklet)
@@ -1419,8 +1394,7 @@ func main() {
 	http.HandleFunc("/live", livePage2) // the new design (live2.go); the old livePage stays in this file, unused
 	http.HandleFunc("/api/crawlrun", apiCrawlRun)
 	http.HandleFunc("/api/batches", apiBatches)
-	http.HandleFunc("/api", apiDocs)
-	http.HandleFunc("/api/search", apiSearch)
+	http.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/developers", http.StatusFound) }) // the old docs page
 	http.HandleFunc("/internal/llms", internalLlms)
 	http.HandleFunc("/internal/screenshot", internalRetake)
 	http.HandleFunc("/internal/amazon-urls", internalAmazonURLs)
@@ -1431,13 +1405,15 @@ func main() {
 	http.HandleFunc("/api/ai-warm", apiAIWarm)
 	http.HandleFunc("/api/stats", apiStats)
 	http.HandleFunc("/news", newsPage)
+	http.HandleFunc("/images", imagesPage)         // NASA pictures with credit lines (nasaimages.go)
+	http.HandleFunc("/images/file/", nasaPicture)  // one picture, kept on our own disk after the first look
 	http.HandleFunc("/privacy", privacyPage)
 	http.HandleFunc("/classic", win7Page)
 	http.HandleFunc("/api/news", apiNews)
 	seedNewsIfEmpty()
 	favicon := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
-		fmt.Fprint(w, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#ffb347"/><text x="32" y="38" font-family="Arial" font-weight="700" font-size="22" text-anchor="middle" fill="#1b1206">Fl</text></svg>`)
+		fmt.Fprint(w, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff5e62"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#10131b"/><g transform="translate(8 8) scale(1.5)" fill="none" stroke="url(#g)" stroke-linecap="round"><circle cx="14" cy="14" r="9" stroke-width="3.2"/><path d="M8.6 14c1.9-3.2 3.7-3.2 5.4 0s3.5 3.2 5.4 0" stroke-width="2.4"/><path d="M21 21l7 7" stroke-width="3.6"/></g></svg>`)
 	}
 	http.HandleFunc("/opensearch.xml", func(w http.ResponseWriter, r *http.Request) {
 		scheme := "https"
@@ -1458,10 +1434,15 @@ func main() {
 </OpenSearchDescription>`, base, base, base, base)
 	})
 	http.HandleFunc("/pshot/", func(w http.ResponseWriter, r *http.Request) {
-		k := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/pshot/"), ".jxl")
+		isWebp := strings.HasSuffix(r.URL.Path, ".webp") // for browsers without JPEG XL (the /scroll feed)
+		k := strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/pshot/"), ".jxl"), ".webp")
 		p := pageShotFile(k)
 		if p == "" {
 			http.NotFound(w, r)
+			return
+		}
+		if isWebp {
+			serveShotWebp(w, r, "p_"+k, p)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
@@ -1469,14 +1450,28 @@ func main() {
 		http.ServeFile(w, r, p)
 	})
 	http.HandleFunc("/shot/", func(w http.ResponseWriter, r *http.Request) {
-		n := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/shot/"), ".jxl")
+		isWebp := strings.HasSuffix(r.URL.Path, ".webp") // the same screenshot as a WebP, for Google and browsers without JPEG XL
+		n := strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/shot/"), ".webp"), ".jxl")
 		if n == "" || strings.ContainsAny(n, "/\\") || strings.Contains(n, "..") {
 			http.NotFound(w, r)
 			return
 		}
 		p := shotFile(n)
 		if p == "" {
+			if isWebp {
+				os.Remove(fsShots + "/webp/" + n + ".webp") // the screenshot is gone (an opt-out): drop the converted copy too
+			}
 			http.NotFound(w, r)
+			return
+		}
+		name := n
+		if r.URL.Query().Get("l") == "de" { // asked for by a German page
+			if q, german := germanShot(r, n, p); german {
+				p, name = q, "de_"+n
+			}
+		}
+		if isWebp {
+			serveShotWebp(w, r, name, p)
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
@@ -1491,7 +1486,9 @@ func main() {
 	http.HandleFunc("/chat", chatPage)
 	http.HandleFunc("/api/ai-chat", apiAIChat)
 	go forumIndex() // the Forums index is built while the server starts, not by the first search
-	http.HandleFunc("/looks", looksPage)
+	http.HandleFunc("/looks", func(w http.ResponseWriter, r *http.Request) { // the page was removed (410 tells search engines to drop it); /api/looks stays
+		http.Error(w, "This page was removed.", http.StatusGone)
+	})
 	http.HandleFunc("/api/looks", apiLooks)
 	http.HandleFunc("/screenshots", screenshotsPage)
 	http.HandleFunc("/more", morePage)
@@ -1499,18 +1496,32 @@ func main() {
 	http.HandleFunc("/quiz", quizPage)
 	http.HandleFunc("/wall", wallPage)
 	http.HandleFunc("/compare", comparePage)
-	http.HandleFunc("/site/", sitePage)
+	http.HandleFunc("/site/", sitePage2)
 	http.HandleFunc("/api/retake", retakePublic)
 	http.HandleFunc("/settings", settingsPage)
 	http.HandleFunc("/minecraft", minecraftPage)
 	http.HandleFunc("/api/youtube", apiYoutube)
 	http.HandleFunc("/api/amazon", apiAmazon)
 	http.HandleFunc("/api/roblox", apiRoblox)
+	http.HandleFunc("/api/packages", apiPackages)
+	http.HandleFunc("/flowcdn/cam/", flowcdnCam)
+	http.HandleFunc("/flowcdn/camv/", flowcdnCamV)
+	http.HandleFunc("/flowcdn/ne/", flowcdnNE)
+	http.HandleFunc("/api/cameras", apiCameras)
+	http.HandleFunc("/streets", streetsPage)
+	http.HandleFunc("/api/streets", apiStreets)
+	http.HandleFunc("/api/streets/near", apiStreetsNear)
+	http.HandleFunc("/api/streets/step", apiStreetsStep)
+	http.HandleFunc("/api/streets/coverage", apiStreetsCoverage)
+	http.HandleFunc("/flowcdn/pano/", flowcdnPano)
+	http.HandleFunc("/flowcdn/sky/", flowcdnSky)
+	http.HandleFunc("/flowcdn/oam/", flowcdnOAM)
+	http.HandleFunc("/api/oam/items", apiOAMItems)
 	http.HandleFunc("/flowcdn/roblox/", flowcdnRoblox)
 	http.HandleFunc("/flowcdn/space/", flowcdnSpace)
 	http.HandleFunc("/flowcdn/fav/", flowcdnFavicon)
 	http.HandleFunc("/flowcdn/vendor/", flowcdnVendor)
-	http.HandleFunc("/flowcdn/tiles/", flowcdnTile)
+	http.HandleFunc("/flowcdn/tiles/", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }) // no map tiles are served from here any more
 	http.HandleFunc("/flowcdn/yt/", flowcdnYouTube)
 	http.HandleFunc("/flowcdn/amz/", flowcdnAmazon)
 	http.HandleFunc("/api/shopping", apiShopping)
@@ -1520,9 +1531,12 @@ func main() {
 	http.HandleFunc("/favicon.svg", favicon)
 	http.HandleFunc("/favicon.ico", favicon)
 	http.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
-	http.HandleFunc("/robots.txt", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		fmt.Fprint(w, "User-agent: *\nAllow: /\nDisallow: /webmaster/login\nDisallow: /webmaster/signup\n")
+	http.HandleFunc("/forumready", func(w http.ResponseWriter, r *http.Request) { // 200 once the forum index is loaded (the deploy script waits for it)
+		if !forumReady.Load() {
+			http.Error(w, "loading", http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprint(w, "ok")
 	})
 	http.HandleFunc("/status", statusPage)
 	addr := os.Getenv("MYSEARCH_ADDR") // behind the front service (mysearch-front) the site listens on its own port, e.g. 127.0.0.1:8830; on its own it keeps :8812
@@ -1530,7 +1544,8 @@ func main() {
 		addr = ":8812"
 	}
 	log.Printf("Flowsearch is ready on %s", addr)
-	log.Fatal((&http.Server{Addr: addr, Handler: corsMux(langMux(http.DefaultServeMux)), ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second}).ListenAndServe())
+	go memReport() // the heap profile on a port of its own, only on 127.0.0.1 (memreport.go)
+	log.Fatal((&http.Server{Addr: addr, Handler: powGate(searchGate(langMux(http.DefaultServeMux))), ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second}).ListenAndServe())
 }
 
 // ---- live stats over WebSocket (RFC 6455, server to client only, no library) ----
@@ -1798,7 +1813,7 @@ func topN(k int) []hostCount {
 func recentNow() []recentPage {
 	var out []recentPage
 	for _, r := range ix.RecentList() {
-		if adultPage(r.Host, r.Title, "") {
+		if adultPage(r.Host, r.Title, "") || isPageRemoved(r.URL, r.Title) { // (the live page shows these: no Impressum pages, no removed pages)
 			continue
 		}
 		out = append(out, recentPage{r.Title, r.Host, r.URL})
@@ -2566,6 +2581,9 @@ func surprise(w http.ResponseWriter, r *http.Request) {
 		return
 	case "connector":
 		surpriseSite(w, r, "claude.com", "connector")
+		return
+	case "forums":
+		surpriseForum(w, r)
 		return
 	case "site":
 		surpriseSite(w, r, r.URL.Query().Get("site"), "")

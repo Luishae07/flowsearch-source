@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -41,10 +42,14 @@ var adultStrong = map[string]bool{
 	"nudes": true, "nude": true, "nudist": true, "escorts": true, "escort": true, "erotica": true, "fetish": true, "orgasm": true,
 	"sexcam": true, "sexcams": true, "livesex": true, "sexting": true, "camsex": true, "anal": true, "bukkake": true, "deepthroat": true,
 	"threesome": true, "stripper": true, "strippers": true, "lesbian": true, "shemale": true, "tranny": true, "incest": true,
+	// other languages (Indonesian, German, Spanish, French): clear words only, nothing that also means something harmless
+	"bokep": true, "ngentot": true, "dientot": true, "ngewe": true, "memek": true, "kontol": true, "colmek": true, "toket": true,
+	"ficken": true, "gefickt": true, "fotze": true, "arschfick": true, "titten": true, "pornos": true, "sexfilme": true, "nacktbilder": true, "sexkontakte": true, "wichsen": true,
+	"follando": true, "cogiendo": true, "putas": true, "sexo": true, "branlette": true, "sodomie": true, "salope": true,
 }
 
 // host name parts that are adult wherever they sit in the name
-var adultHostParts = []string{"porn", "xxx", "hentai", "xvideo", "xnxx", "xhamster", "nsfw", "camgirl", "sexcam", "onlyfans", "fuck", "milf", "bdsm", "nudes", "erotic"}
+var adultHostParts = []string{"porn", "xxx", "hentai", "xvideo", "xnxx", "xhamster", "nsfw", "camgirl", "sexcam", "onlyfans", "fuck", "milf", "bdsm", "nudes", "erotic", "bokep", "ngentot"}
 var adultTLDs = []string{".xxx", ".porn", ".sex", ".adult", ".sexy"}
 
 type adultState struct {
@@ -145,9 +150,86 @@ func adultHost(host string) bool {
 	return false
 }
 
+// Lemmy NSFW communities. Lemmy marks NSFW posts and communities itself, but the crawl reads pages with a browser and does not keep that
+// label. The title of a Lemmy post ends with its community ("... | c/gonewild - Gone Wild"), so the community is checked by name:
+// a name made of words that are only used for adult communities, or a name in the file nsfw-communities.txt (one community name per line,
+// without "c/"; the file is read once, when Flowsearch starts). Whole words of the name only: "cocktails" is not "cock".
+var lemmyCommunityRe = regexp.MustCompile(`(?i)\bc/([a-z0-9_.-]{2,60})`)
+
+var nsfwSlugWords = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`gonewild gonewildplus realgirls lewd lewds lewdanime rule34 boobs tits titties booty pussy cum creampie kink kinky bondage femdom
+		hentai porn pornhub nsfw nude nudes naked thots thot jerkoff cumsluts onlyfans milf milfs bdsm anal blowjob blowjobs ecchi yiff`) {
+		nsfwSlugWords[w] = true
+	}
+}
+
+var (
+	nsfwCommOnce sync.Once
+	nsfwCommList = map[string]bool{}
+	nsfwCommFile = fsData + "/nsfw-communities.txt"
+)
+
+// nsfwCommunities: the list in nsfw-communities.txt, read once when Flowsearch first needs it (a change to the file takes effect at the
+// next start, ./deploy_web.sh).
+func nsfwCommunities() map[string]bool {
+	nsfwCommOnce.Do(loadNsfwCommunities)
+	return nsfwCommList
+}
+
+func loadNsfwCommunities() {
+	m := map[string]bool{}
+	if f, err := os.Open(nsfwCommFile); err == nil {
+		sc := bufio.NewScanner(f)
+		for sc.Scan() {
+			if s := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(sc.Text()), "c/"))); s != "" && !strings.HasPrefix(s, "#") {
+				m[s] = true
+			}
+		}
+		f.Close()
+	}
+	nsfwCommList = m
+}
+
+// nsfwSlug: a Lemmy community name ("gonewild", "c/Gone_Wild", or a display name like "Real Girls") is NSFW, by the list or its words.
+func nsfwSlug(name string) bool { return nsfwSlugAt(name, "") }
+
+// nsfwSlugAt is nsfwSlug for a community on a known server. The list made from Lemmy's own labels has lines "name@server": the same
+// name on another server (a harmless "antiwork") is not hidden by it. A list line without @ hides the name everywhere.
+func nsfwSlugAt(name, host string) bool {
+	slug := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "c/")))
+	if slug == "" {
+		return false
+	}
+	list := nsfwCommunities()
+	if host = strings.ToLower(strings.TrimPrefix(host, "www.")); host != "" && list[slug+"@"+host] {
+		return true
+	}
+	if list[slug] {
+		return true
+	}
+	for _, t := range strings.FieldsFunc(slug, func(r rune) bool { return r == '_' || r == '-' || r == '.' || r == ' ' }) {
+		if nsfwSlugWords[t] {
+			return true
+		}
+	}
+	// two words run together: gonewild, realgirls
+	flat := strings.NewReplacer("_", "", "-", "", ".", "", " ", "").Replace(slug)
+	return nsfwSlugWords[flat]
+}
+
+// nsfwCommunity: the title of a Lemmy post names a community that is NSFW (the title ends with "| c/<name> - <display name>").
+func nsfwCommunity(title, host string) bool {
+	if m := lemmyCommunityRe.FindStringSubmatch(title); m != nil {
+		return nsfwSlugAt(m[1], host)
+	}
+	return false
+}
+
 // adultPage is the quick check (no network) used on every candidate of a search.
 func adultPage(host, title, desc string) bool {
-	return adultHost(host) || adultText(title) || adultText(desc)
+	return adultHost(host) || adultText(title) || adultText(desc) || nsfwCommunity(title, host)
 }
 
 // adultQuery: a search that asks for adult content.

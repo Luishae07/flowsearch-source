@@ -33,7 +33,7 @@ var (
 
 func surpriseSafe(host, title, addr, desc string) bool {
 	host = strings.TrimPrefix(strings.ToLower(host), "www.")
-	if host == "" || isBlocked(host) || adultPage(host, title, desc) {
+	if host == "" || isBlocked(host) || adultPage(host, title, desc) || isPageRemoved(addr, title) {
 		return false
 	}
 	cacheKey := host

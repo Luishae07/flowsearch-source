@@ -1,8 +1,10 @@
 package main
 
-// /screenshots: a photo-library style app. A sidebar with the search, the library (everything, front pages, single pages, favourites), the time and the
-// order; a toolbar with a size slider; a gallery grouped by day with sticky day headings, a day scrubber on the right edge, and endless scrolling;
-// a viewer with the picture on one side and its details and actions on the other (zoom, slideshow, copy link, save, search the site).
+// /screenshots, the "Wall": a dark, edge to edge mosaic of website pictures.
+//   * a floating glass bar on top: title, big search, count, and menus for what is shown (library, time, order, colour, size)
+//   * the pictures sit tight together; the name and the age slide up over a picture when the pointer is on it
+//   * a picture opens in a viewer: its own blurred picture fills the background, a dock below has the actions, a strip shows the neighbours
+//   * endless scrolling, day headings, favourites in this browser, slideshow, new screenshot, copy link, keys
 
 import (
 	"fmt"
@@ -13,208 +15,184 @@ import (
 )
 
 const shotUICSS = `<style>
-.wrap:has(.ap){max-width:1640px}
-.ap{display:grid;grid-template-columns:268px minmax(0,1fr);gap:26px;align-items:start}
-.ap-side{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;padding:18px 16px;border-radius:26px;border:1px solid var(--line);background:var(--card);scrollbar-width:thin}
-.ap-side h2{margin:2px 6px 14px;font-size:21px;letter-spacing:-.02em}
-.ap-search{position:relative;margin:0 0 16px}
-.ap-search input{width:100%;box-sizing:border-box;border-radius:14px;padding:11px 14px 11px 38px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,transparent);color:var(--ink);font:inherit;font-size:15px}
-.ap-search input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--glow)}
-.ap-search::before{content:"⌕";position:absolute;left:14px;top:50%;transform:translateY(-52%);color:var(--dim);font-size:18px}
-.ap-h{margin:18px 8px 6px;color:var(--dim);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase}
-.ap-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;color:var(--ink);text-decoration:none;font-size:15px;cursor:pointer;border:0;background:none;width:100%;font-family:inherit;text-align:left;transition:background .15s}
-.ap-item:hover{background:color-mix(in srgb,var(--line) 55%,transparent)}
-.ap-item.on{background:color-mix(in srgb,var(--acc) 22%,transparent);font-weight:700}
-.ap-item i{font-style:normal;width:22px;text-align:center;opacity:.85}
-.ap-item small{margin-left:auto;color:var(--dim);font-variant-numeric:tabular-nums;font-size:12.5px}
-.ap-days{display:flex;align-items:flex-end;gap:3px;height:46px;margin:4px 8px 2px}
-.ap-days i{flex:1;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 35%,transparent));min-height:3px}
-.ap-days i:last-child{outline:1px solid var(--acc)}
-.ap-stat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 4px 2px}
-.ap-stat div{background:color-mix(in srgb,var(--line) 35%,transparent);border-radius:12px;padding:8px 11px}.ap-stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.ap-stat small{color:var(--dim);font-size:11.5px}
-.ap-main{min-width:0}
-.ap-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between;margin:0 0 14px}
-.ap-bar h1{margin:0;font-size:clamp(26px,3vw,34px);letter-spacing:-.03em}
-.ap-bar .cnt{color:var(--dim);font-size:14px;margin-left:10px;font-weight:400}
-.ap-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.ap-tools button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;padding:8px 14px;border-radius:12px;cursor:pointer}
-.ap-tools button:hover{border-color:var(--acc)}
-.ap-zoom{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}.ap-zoom input{width:120px;accent-color:var(--acc)}
-.ap-menu{display:none}
-.ap-new{display:none;align-items:center;justify-content:center;gap:12px;margin:0 0 14px;padding:11px 18px;border-radius:14px;background:color-mix(in srgb,var(--acc) 18%,var(--card));border:1px solid var(--acc);font-size:15px}
-.ap-new.on{display:flex}.ap-new a{color:var(--acc-ink);background:var(--acc);padding:5px 16px;border-radius:99px;text-decoration:none;font-weight:700}
-.sg-grid{--min:250px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--min),1fr));gap:10px}
-.sg-day{grid-column:1/-1;position:sticky;top:70px;z-index:3;align-self:start;justify-self:start;margin:12px 0 2px;padding:6px 16px;border-radius:99px;font-size:14px;font-weight:700;background:color-mix(in srgb,var(--bg) 78%,transparent);border:1px solid var(--line);backdrop-filter:blur(10px)}
-.sg-card{position:relative;display:block;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:linear-gradient(100deg,color-mix(in srgb,var(--line) 70%,transparent) 30%,color-mix(in srgb,var(--line) 25%,transparent) 50%,color-mix(in srgb,var(--line) 70%,transparent) 70%);background-size:300% 100%;animation:sgshim 1.4s linear infinite;color:#fff;text-decoration:none;transition:transform .2s ease,box-shadow .25s;content-visibility:auto;contain-intrinsic-size:250px 156px}
-@keyframes sgshim{from{background-position:100% 0}to{background-position:0 0}}
-.sg-card.loaded{animation:none}
-.sg-card:hover,.sg-card:focus-visible{transform:scale(1.025);z-index:2;box-shadow:0 20px 44px -18px var(--tint,rgba(0,0,0,.8));outline:2px solid var(--tint,var(--acc));outline-offset:0}
-.sg-card img.pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transition:opacity .4s ease,transform .6s ease}
-.sg-card img.pic.ok{opacity:1}
-.sg-card:hover img.pic{transform:scale(1.05)}
-.sg-card .ov{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 10px;display:flex;align-items:center;gap:8px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.78));opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;min-width:0}
-.sg-card:hover .ov,.sg-card:focus-visible .ov{opacity:1;transform:none}
-.sg-card .ov b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-shadow:0 1px 6px #000}
-.sg-card .ov small{margin-left:auto;font-size:12px;opacity:.8;white-space:nowrap;flex:none}
-@media(hover:none){.sg-card .ov{opacity:1;transform:none}}
-.sg-card .new{position:absolute;left:9px;top:9px;z-index:1;background:var(--acc);color:var(--acc-ink);font-size:10.5px;font-weight:800;letter-spacing:.06em;border-radius:99px;padding:3px 9px;text-transform:uppercase}
-.sg-heart{position:absolute;right:9px;top:9px;z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.5);color:#fff;font-size:17px;line-height:1;cursor:pointer;backdrop-filter:blur(6px);opacity:0;transform:scale(.85);transition:opacity .2s,transform .2s,background .2s}
-.sg-card:hover .sg-heart,.sg-card:focus-within .sg-heart,.sg-heart.on{opacity:1;transform:none}
-.sg-heart.on{background:#e5365b;border-color:#e5365b}
-@media(hover:none){.sg-heart{opacity:1;transform:none}}
-.sg-fav{position:relative;flex:none;width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;overflow:hidden}
-.sg-fav img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;border-radius:6px}
-.sg-more{display:flex;justify-content:center;margin:26px 0 4px}.sg-more[hidden]{display:none}.sg-more button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:10px 22px;border-radius:99px;cursor:pointer}
-.sg-pg{display:flex;gap:12px;align-items:center;justify-content:center;margin:30px 0 6px;color:var(--dim);flex-wrap:wrap}.sg-js .sg-pg{display:none}
-.sg-empty{color:var(--dim);padding:40px 6px;text-align:center}
-.sg-note{color:var(--dim);font-size:13.5px;margin:24px 0 0}
-.ap-scrub{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:20;display:flex;flex-direction:column;gap:3px;max-height:70vh;overflow:hidden;padding:8px 6px;border-radius:99px;background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid var(--line);backdrop-filter:blur(10px)}
-.ap-scrub button{position:relative;border:0;background:none;padding:5px 7px;cursor:pointer}
-.ap-scrub button i{display:block;width:8px;height:8px;border-radius:50%;background:var(--dim);opacity:.55;transition:all .2s}
-.ap-scrub button.on i{background:var(--acc);opacity:1;transform:scale(1.5)}
-.ap-scrub button span{position:absolute;right:26px;top:50%;transform:translateY(-50%);white-space:nowrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:12.5px;color:var(--ink);opacity:0;pointer-events:none;transition:opacity .15s}
-.ap-scrub button:hover span{opacity:1}
-.sg-view{position:fixed;inset:0;z-index:200;background:rgba(7,9,13,.96);display:none;grid-template-columns:minmax(0,1fr) 330px;transition:background .5s}
-.sg-view.on{display:grid}
-.sg-view .pane{position:relative;display:flex;align-items:center;justify-content:center;padding:26px 70px;min-width:0;min-height:0}
-.sg-view .stage{max-width:100%;max-height:calc(100vh - 52px);overflow:auto;border-radius:12px;box-shadow:0 30px 80px -20px #000;background:#000}
-.sg-view img{display:block;max-width:100%;max-height:calc(100vh - 52px);object-fit:contain;cursor:zoom-in;margin:auto}
-.sg-view.zoom .stage{cursor:zoom-out}.sg-view.zoom img{max-width:none;max-height:none;width:min(1700px,210%);cursor:zoom-out}
-.sg-view .info{background:var(--card);color:var(--ink);padding:26px 22px;display:flex;flex-direction:column;gap:14px;overflow:auto;border-left:1px solid var(--line)}
-.sg-view .info .who{display:flex;align-items:center;gap:11px;min-width:0}.sg-view .info .who b{font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sg-view .info small{color:var(--dim);display:block}
-.sg-view .info .addr{word-break:break-all;font-size:13px;color:var(--dim)}
-.sg-view .acts{display:grid;gap:8px}
-.sg-view .acts a,.sg-view .acts button{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 50%,transparent);color:var(--ink);text-decoration:none;font:inherit;font-size:15px;cursor:pointer}
-.sg-view .acts a.go{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
-.sg-view .acts a:hover,.sg-view .acts button:hover{border-color:var(--acc)}
-.sg-view .keys{margin-top:auto;color:var(--dim);font-size:12.5px;line-height:1.8}.sg-view .keys kbd{background:color-mix(in srgb,var(--line) 70%,transparent);border:1px solid var(--line);border-radius:5px;padding:0 6px;font:inherit;font-size:12px}
-.sg-view button.r{position:absolute;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer}
-.sg-view button.r:hover{background:var(--acc);color:var(--acc-ink)}
-.sg-view .x{top:16px;right:16px;z-index:3}.sg-view .p{left:14px;top:50%}.sg-view .n{right:14px;top:50%}
-.sg-view .k{position:absolute;top:22px;left:26px;color:rgba(255,255,255,.6);font-size:13px}
-.sg-view .bar{position:absolute;left:0;top:0;height:3px;background:var(--acc);width:0}.sg-view .bar.go{animation:sgbar 4s linear forwards}@keyframes sgbar{to{width:100%}}
-.sg-help{position:fixed;inset:0;z-index:300;background:rgba(8,10,14,.8);display:grid;place-items:center;backdrop-filter:blur(4px)}.sg-help[hidden]{display:none}
-.sg-help div{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px 28px;min-width:300px;max-width:92vw;box-shadow:0 30px 80px -20px #000}
-.sg-help h3{margin:0 0 12px}.sg-help p{margin:7px 0;display:flex;gap:14px;justify-content:space-between}.sg-help kbd{background:color-mix(in srgb,var(--line) 70%,transparent);border:1px solid var(--line);border-radius:6px;padding:1px 8px;font:inherit;font-size:13px}
-@media(max-width:1100px){.ap-scrub{display:none}}
-@media(max-width:900px){
-  .ap{grid-template-columns:1fr}
-  .ap-menu{display:inline-flex}
-  .ap-side{position:fixed;left:0;top:0;bottom:0;z-index:150;width:min(310px,88vw);max-height:none;border-radius:0 26px 26px 0;transform:translateX(-105%);transition:transform .25s ease}
-  .ap-side.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
-  .sg-view{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
-  .sg-view .pane{padding:60px 10px 10px}.sg-view .info{border-left:0;border-top:1px solid var(--line);max-height:42vh;padding:16px}
-  .sg-view .p,.sg-view .n{top:auto;bottom:calc(42vh + 12px)}.sg-view .keys{display:none}
-}
+.wrap:has(.wl){max-width:none;padding-left:0;padding-right:0}
+.wl{--min:300px;--g:5px;position:relative;padding:0 0 60px}
+.wl-bar{position:sticky;top:10px;z-index:30;margin:0 clamp(8px,2vw,28px) 16px;border-radius:22px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 18px 50px -24px #000}
+.wl-top{display:flex;align-items:center;gap:14px;padding:12px 16px;flex-wrap:wrap}
+.wl-top h1{margin:0;font-size:22px;letter-spacing:-.03em;white-space:nowrap}
+.wl-top h1 b{color:var(--acc)}
+.wl-n{color:var(--dim);font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wl-find{flex:1;min-width:200px;position:relative}
+.wl-find input{width:100%;box-sizing:border-box;height:42px;border-radius:99px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);color:var(--ink);font:inherit;font-size:15.5px;padding:0 18px 0 44px;transition:border-color .2s,box-shadow .2s}
+.wl-find input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px var(--glow)}
+.wl-find::before{content:"⌕";position:absolute;left:17px;top:50%;transform:translateY(-55%);font-size:21px;color:var(--dim)}
+.wl-btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wl-b{border:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);color:var(--ink);font:inherit;font-size:14px;height:42px;padding:0 15px;border-radius:99px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;text-decoration:none;white-space:nowrap}
+.wl-b:hover,.wl-b.on{border-color:var(--acc)}
+.wl-b.on{background:var(--acc);color:var(--acc-ink);font-weight:700}
+.wl-b small{opacity:.7;font-size:12px}
+.wl-row{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:2px 16px 12px;scrollbar-width:none}.wl-row::-webkit-scrollbar{display:none}
+.wl-row .lab{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:0 4px 0 8px;flex:none}.wl-row .lab:first-child{margin-left:0}
+.wl-p{flex:none;border:1px solid transparent;color:var(--dim);background:none;font:inherit;font-size:13.5px;padding:5px 12px;border-radius:99px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.wl-p:hover{color:var(--ink);background:color-mix(in srgb,var(--line) 50%,transparent)}
+.wl-p.on{color:var(--ink);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.wl-p small{opacity:.65;margin-left:3px}
+.wl-sw{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid transparent;background:var(--sw);padding:0;cursor:pointer;box-shadow:0 0 0 1px var(--line)}
+.wl-sw.on{border-color:var(--ink);transform:scale(1.2)}
+.wl-size{flex:none;width:110px;accent-color:var(--acc)}
+.wl-new{display:none;margin:0 clamp(8px,2vw,28px) 12px;padding:10px 16px;border-radius:14px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 16%,var(--card));align-items:center;justify-content:center;gap:14px}
+.wl-new.on{display:flex}.wl-new a{background:var(--acc);color:var(--acc-ink);border-radius:99px;padding:4px 15px;text-decoration:none;font-weight:700}
+.wl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--min),1fr));grid-auto-flow:dense;gap:var(--g);padding:0 var(--g)}
+.wl-grid.feat .wl-t:nth-of-type(1){grid-column:span 2;grid-row:span 2}
+.wl-day{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;padding:26px clamp(6px,2vw,24px) 8px;font-size:clamp(20px,2.4vw,30px);font-weight:800;letter-spacing:-.03em}
+.wl-day span{color:var(--dim);font-size:14px;font-weight:400;letter-spacing:0}
+.wl-t{--h:200;position:relative;display:block;aspect-ratio:16/10;overflow:hidden;background:linear-gradient(140deg,hsl(var(--h) 50% 30%),hsl(calc(var(--h) + 60) 55% 14%));color:#fff;text-decoration:none;content-visibility:auto;contain-intrinsic-size:300px 188px;animation:wlin .5s ease backwards;animation-delay:calc(var(--n,0)*22ms)}
+@keyframes wlin{from{opacity:0;transform:scale(.96)}}
+.wl-grid.feat .wl-t:nth-of-type(1){aspect-ratio:auto}
+.wl-t img.pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transition:opacity .5s,transform .7s cubic-bezier(.2,.7,.2,1)}
+.wl-t img.pic.ok{opacity:1}
+.wl-t:hover img.pic,.wl-t:focus-visible img.pic{transform:scale(1.07)}
+.wl-t:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.wl-t .in{position:absolute;left:0;right:0;bottom:0;padding:34px 12px 10px;display:flex;align-items:center;gap:8px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent);transform:translateY(60%);opacity:0;transition:transform .25s,opacity .25s}
+.wl-t:hover .in,.wl-t:focus-visible .in,.wl-t:focus-within .in{transform:none;opacity:1}
+.wl-t .in b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.wl-t .in small{margin-left:auto;font-size:12px;opacity:.8;white-space:nowrap}
+.wl-fav{position:relative;flex:none;width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;overflow:hidden}
+.wl-fav img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.wl-t .nw{position:absolute;left:8px;top:8px;background:var(--acc);color:var(--acc-ink);font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:3px 9px;border-radius:99px;text-transform:uppercase}
+.wl-h{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:17px;cursor:pointer;opacity:0;transform:scale(.8);transition:opacity .2s,transform .2s,background .2s;backdrop-filter:blur(6px)}
+.wl-t:hover .wl-h,.wl-t:focus-within .wl-h,.wl-h.on{opacity:1;transform:none}.wl-h.on{background:#e5365b}
+@media(hover:none){.wl-h{opacity:1;transform:none}.wl-t .in{transform:none;opacity:1}}
+.wl-more{display:flex;justify-content:center;margin:30px 0 0}.wl-more[hidden]{display:none}.wl-more button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:11px 26px;border-radius:99px;cursor:pointer}
+.wl-pg{display:flex;gap:12px;align-items:center;justify-content:center;margin:26px 0 0;color:var(--dim)}.wl-js .wl-pg{display:none}
+.wl-empty{color:var(--dim);text-align:center;padding:90px 16px;font-size:17px}
+.wl-note{color:var(--dim);font-size:13px;text-align:center;margin:34px 16px 0}
+.wv{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;background:#06080c;color:#fff}
+.wv.on{display:flex}
+.wv .bgp{position:absolute;inset:-5%;background-size:cover;background-position:center top;filter:blur(60px) saturate(1.5) brightness(.5);transform:scale(1.1);transition:background-image .4s;z-index:0}
+.wv>*:not(.bgp){position:relative;z-index:1}
+.wv .tb{display:flex;align-items:center;gap:12px;padding:14px 20px;min-width:0}
+.wv .tb .who{display:flex;align-items:center;gap:10px;min-width:0;flex:1}.wv .tb .who b{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wv .tb .who small{color:rgba(255,255,255,.62);white-space:nowrap}
+.wv .tb .k{color:rgba(255,255,255,.6);font-size:13px;font-variant-numeric:tabular-nums}
+.wv .rb{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:18px;cursor:pointer;flex:none}
+.wv .rb:hover{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.wv .mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 12px}
+.wv .stage{flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center;overflow:auto}
+.wv .stage img{display:block;max-width:min(100%,720px);max-height:100%;border-radius:10px;box-shadow:0 30px 90px -20px #000;transition:opacity .25s}
+.wv .stage img.sw{opacity:.15}
+.wv .dock{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px 16px 6px}
+.wv .dock a,.wv .dock button{height:40px;padding:0 16px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px;backdrop-filter:blur(8px)}
+.wv .dock a:hover,.wv .dock button:hover{border-color:var(--acc)}
+.wv .dock .go{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
+.wv .strip{display:flex;gap:6px;justify-content:center;padding:6px 16px 16px;overflow:hidden}
+.wv .strip img{height:54px;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:6px;opacity:.5;cursor:pointer;border:2px solid transparent;background:#222}
+.wv .strip img.cur{opacity:1;border-color:var(--acc)}
+.wv .bar{position:absolute;left:0;top:0;height:3px;background:var(--acc);width:0;z-index:5}.wv .bar.go{animation:wlbar 4s linear forwards}@keyframes wlbar{to{width:100%}}
+.wvh{position:fixed;inset:0;z-index:300;background:rgba(6,8,12,.8);display:grid;place-items:center}.wvh[hidden]{display:none}
+.wvh div{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px 28px;min-width:280px}
+.wvh h3{margin:0 0 10px}.wvh p{margin:7px 0;display:flex;gap:18px;justify-content:space-between}.wvh kbd{border:1px solid var(--line);border-radius:6px;padding:1px 8px;font:inherit;font-size:13px;background:color-mix(in srgb,var(--line) 60%,transparent)}
+@media(max-width:700px){.wl-top h1{font-size:18px}.wl-n{display:none}.wl-grid.feat .wl-t:nth-of-type(1){grid-column:auto;grid-row:auto;aspect-ratio:16/10}.wv .strip{display:none}.wv .mid{padding:0 4px}.wv .rb.pv,.wv .rb.nx{position:absolute;bottom:130px}.wv .rb.pv{left:10px}.wv .rb.nx{right:10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>`
 
-const shotUIJS = `<div class=sg-view id=sgv aria-hidden=true role=dialog aria-label="Picture viewer"><div class=bar id=sgbar></div><div class=pane><span class=k id=sgk></span><button class="r p" id=sgp aria-label="Previous">‹</button><div class=stage id=sgs><img id=sgi alt=""></div><button class="r n" id=sgn aria-label="Next">›</button></div>
-<aside class=info><button class="r x" id=sgx aria-label="Close">✕</button><div class=who><span id=sgfv></span><b id=sgt></b></div><small id=sgu></small><div class=addr id=sga></div>
-<div class=acts><a class=go id=sgh href="#">🔎 Search this site</a><a id=sgo href="#" target=_blank rel="noopener noreferrer">↗ Open the page</a><button id=sgrt type=button>⟳ New screenshot</button><a id=sgi2 href="#">ⓘ About this website</a><a id=sgcm href="#">⇆ Compare with another</a><button id=sgf type=button>♡ Save</button><button id=sgl type=button>▶ Slideshow</button><button id=sgz type=button>⤢ Zoom</button><button id=sgc type=button>⧉ Copy link</button></div>
-<div class=keys><kbd>←</kbd> <kbd>→</kbd> step · <kbd>Z</kbd> zoom · <kbd>Space</kbd> slideshow · <kbd>S</kbd> save · <kbd>Esc</kbd> close</div></aside></div>
-<div class=sg-help id=sghelp hidden><div><h3>Keys</h3><p><span>Search</span><kbd>/</kbd></p><p><span>A random picture</span><kbd>R</kbd></p><p><span>Next, previous</span><kbd>→</kbd> <kbd>←</kbd></p><p><span>Save to favourites</span><kbd>S</kbd></p><p><span>Zoom in or out</span><kbd>Z</kbd></p><p><span>Slideshow</span><kbd>Space</kbd></p><p><span>Close</span><kbd>Esc</kbd></p><p><span>This list</span><kbd>?</kbd></p></div></div>
-<script>
+const shotUIJS = `<div class=wv id=wv aria-hidden=true role=dialog aria-label="Picture viewer"><div class=bgp id=wvbg></div><div class=bar id=wvbar></div>
+<div class=tb><div class=who><span id=wvfav></span><b id=wvt></b><small id=wvago></small></div><span class=k id=wvk></span><button class=rb id=wvx type=button aria-label="Close">✕</button></div>
+<div class=mid><button class="rb pv" id=wvp type=button aria-label="Previous">‹</button><div class=stage id=wvs><img id=wvi alt=""></div><button class="rb nx" id=wvn type=button aria-label="Next">›</button></div>
+<div class=dock><a class=go id=wvgo href="#">🔎 Search this site</a><a id=wvop href="#" target=_blank rel="noopener noreferrer">↗ Open the page</a><button id=wvf type=button>♡ Save</button><button id=wvl type=button>▶ Slideshow</button><button id=wvrt type=button>⟳ New screenshot</button><a id=wvab href="#">ⓘ About</a><a id=wvcm href="#">⇆ Compare</a><button id=wvc type=button>⧉ Copy link</button></div>
+<div class=strip id=wvstrip></div></div>
+<div class=wvh id=wvh hidden><div><h3>Keys</h3><p><span>Search</span><kbd>/</kbd></p><p><span>Random picture</span><kbd>R</kbd></p><p><span>Next, previous</span><kbd>→</kbd> <kbd>←</kbd></p><p><span>Save</span><kbd>S</kbd></p><p><span>Slideshow</span><kbd>Space</kbd></p><p><span>Close</span><kbd>Esc</kbd></p></div></div>
+` + shotJS + `<script>
 (function(){
-const app=document.querySelector('.ap'),grid=document.querySelector('.sg-grid'),v=document.getElementById('sgv'),im=document.getElementById('sgi');let i=0,timer=null;
-app.classList.add('sg-js');
-const cards=()=>[...grid.querySelectorAll('.sg-card')];
-// every picture gives its card a glow in its own main colour (the picture squeezed down to one pixel)
-function tint(p){try{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(p,0,0,1,1);const d=g.getImageData(0,0,1,1).data,card=p.closest('.sg-card');if(card)card.style.setProperty('--tint','rgb('+d[0]+','+d[1]+','+d[2]+')')}catch(e){}}
-function fade(root){root.querySelectorAll('img.pic:not(.seen)').forEach(p=>{p.classList.add('seen');const ok=()=>{p.classList.add('ok');const c=p.closest('.sg-card');if(c)c.classList.add('loaded');tint(p)};if(p.complete&&p.naturalWidth)ok();else{p.addEventListener('load',ok);p.addEventListener('error',()=>{const c=p.closest('.sg-card');if(c)c.style.animation='none'})}})}
+const root=document.querySelector('.wl'),grid=document.querySelector('.wl-grid'),v=document.getElementById('wv'),im=document.getElementById('wvi'),$=id=>document.getElementById(id);
+let cur=0,timer=null;root.classList.add('wl-js');
+const tiles=()=>[...grid.querySelectorAll('.wl-t')],vis=()=>tiles().filter(t=>t.offsetParent!==null);
+function bucket(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/510;if(l>.9)return 'light';if(l<.16)return 'dark';if(d<26)return l>.6?'light':'dark';let h;if(mx===r)h=((g-b)/d+6)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;return h<15||h>=345?'red':h<45?'orange':h<70?'yellow':h<165?'green':h<200?'teal':h<255?'blue':h<290?'purple':'pink'}
+function tint(p){try{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(p,0,0,1,1);const d=x.getImageData(0,0,1,1).data,t=p.closest('.wl-t');if(t){t.dataset.c=bucket(d[0],d[1],d[2]);t.style.setProperty('--rgb',d[0]+','+d[1]+','+d[2]);if(grid.dataset.color)applyColor()}}catch(e){}}
+function fade(r){r.querySelectorAll('img.pic:not(.seen)').forEach(p=>{p.classList.add('seen');const ok=()=>{p.classList.add('ok');tint(p)};if(p.complete&&p.naturalWidth)ok();else p.addEventListener('load',ok)})}
 fade(document);
-// favourites: kept in this browser. The Favourites item shows only those pictures; the server picks them out of the whole list, so all of them are found
+// colour: tiles whose colour is known and different are hidden
+function applyColor(){const c=grid.dataset.color||'';tiles().forEach(t=>{t.style.display=(c&&t.dataset.c&&t.dataset.c!==c)?'none':''})}
+document.querySelectorAll('.wl-sw').forEach(b=>b.onclick=()=>{const on=b.classList.contains('on');document.querySelectorAll('.wl-sw').forEach(x=>x.classList.remove('on'));if(on)delete grid.dataset.color;else{b.classList.add('on');grid.dataset.color=b.dataset.c}applyColor()});
+// size
+const zs=$('wlsize');function size(px){root.style.setProperty('--min',px+'px');try{localStorage.setItem('wlmin',px)}catch(e){}}
+if(zs){try{const s=+localStorage.getItem('wlmin');if(s>=160&&s<=640){zs.value=s;size(s)}}catch(e){}zs.oninput=()=>size(zs.value)}
+// favourites (kept in this browser)
 let favs=[];try{favs=JSON.parse(localStorage.getItem('sgfav')||'[]')}catch(e){}
-const fb=document.getElementById('sgfavs'),inFav=!!grid.dataset.favs;
-function paintFavBtn(){if(!fb)return;fb.classList.toggle('on',inFav);const s=fb.querySelector('small');if(s)s.textContent=favs.length}
-function paintHearts(root){root.querySelectorAll('.sg-heart').forEach(b=>{const on=favs.includes(b.dataset.h);b.classList.toggle('on',on);b.textContent=on?'♥':'♡'})}
-function viewHeart(){const c=cards()[i],b=document.getElementById('sgf');if(c&&b)b.textContent=favs.includes(c.dataset.h)?'♥ Saved':'♡ Save'}
-function toggleFav(h){const k=favs.indexOf(h);if(k>=0)favs.splice(k,1);else favs.unshift(h);try{localStorage.setItem('sgfav',JSON.stringify(favs.slice(0,300)))}catch(e){}paintFavBtn();paintHearts(grid);viewHeart()}
-paintFavBtn();paintHearts(grid);
-if(fb)fb.onclick=()=>{const u=new URL(location.href);u.searchParams.delete('p');u.hash='';
-  if(inFav){u.searchParams.delete('favs');location.href=u.toString()}
-  else if(favs.length){u.searchParams.set('favs',favs.slice(0,120).join(','));location.href=u.toString()}
-  else{const s=fb.querySelector('small');if(s){s.textContent='click a ♡';setTimeout(paintFavBtn,2200)}}};
-// the viewer
-function show(k){const cs=cards();if(!cs.length)return;i=(k+cs.length)%cs.length;const c=cs[i];v.classList.remove('zoom');im.src=c.dataset.img;
-  document.getElementById('sgt').textContent=c.dataset.title;document.getElementById('sgu').textContent=c.dataset.ago;document.getElementById('sga').textContent=c.dataset.open;
-  const f=c.querySelector('.sg-fav');document.getElementById('sgfv').innerHTML=f?f.outerHTML:'';
-  document.getElementById('sgh').href=c.dataset.href;document.getElementById('sgo').href=c.dataset.open;
-  {const hst=(c.dataset.h||'').replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^www\./,'');const ab=document.getElementById('sgi2'),cp=document.getElementById('sgcm');ab.href='/site/'+encodeURIComponent(hst);cp.href='/compare?a='+encodeURIComponent(hst);ab.style.display=cp.style.display=hst?'':'none';const rb2=document.getElementById('sgrt');if(rb2)rb2.style.display=(hst&&!/\//.test(c.dataset.h||''))?'':'none'}document.getElementById('sgk').textContent=(i+1)+' / '+cs.length;
-  v.classList.add('on');v.setAttribute('aria-hidden','false');viewHeart();
-  const tn=c.style.getPropertyValue('--tint'); // the viewer takes on the colour of the picture
-  v.style.background=tn?'radial-gradient(ellipse at 35% 40%,'+tn.replace('rgb(','rgba(').replace(')',',.45)')+',rgba(7,9,13,.97) 72%)':'';
-  try{history.replaceState(null,'','#v='+encodeURIComponent(c.dataset.title))}catch(e){}
-  for(const d of [1,-1]){const n=cs[(i+d+cs.length)%cs.length];if(n){const pre=new Image();pre.src=n.dataset.img}}
-  if(i>=cs.length-3)more();
+const fb=$('wlfavs'),inFav=!!grid.dataset.favs;
+function paint(){if(fb){fb.classList.toggle('on',inFav);const s=fb.querySelector('small');if(s)s.textContent=favs.length}grid.querySelectorAll('.wl-h').forEach(b=>{const on=favs.includes(b.dataset.h);b.classList.toggle('on',on);b.textContent=on?'♥':'♡'});const t=vis()[cur];if(t&&$('wvf'))$('wvf').textContent=favs.includes(t.dataset.h)?'♥ Saved':'♡ Save'}
+function toggle(h){const k=favs.indexOf(h);if(k>=0)favs.splice(k,1);else favs.unshift(h);try{localStorage.setItem('sgfav',JSON.stringify(favs.slice(0,300)))}catch(e){}paint()}
+paint();
+if(fb)fb.onclick=()=>{const u=new URL(location.href);u.searchParams.delete('p');u.hash='';if(inFav){u.searchParams.delete('favs');location.href=u.toString()}else if(favs.length){u.searchParams.set('favs',favs.slice(0,120).join(','));location.href=u.toString()}else{const s=fb.querySelector('small');s.textContent='♡?';setTimeout(paint,2000)}};
+// viewer
+function strip(cs){const s=$('wvstrip');s.textContent='';for(let d=-5;d<=5;d++){const t=cs[(cur+d+cs.length*9)%cs.length],g=new Image();g.src=t.dataset.img;g.alt='';if(d===0)g.className='cur';g.onclick=()=>show(cur+d);s.append(g)}}
+function show(k){const cs=vis();if(!cs.length)return;cur=(k+cs.length)%cs.length;const t=cs[cur];v.classList.remove('zoom');
+  if(v.classList.contains('on')){im.classList.add('sw');im.onload=()=>im.classList.remove('sw')}
+  im.src=t.dataset.img;$('wvbg').style.backgroundImage='url("'+t.dataset.img+'")';
+  $('wvt').textContent=t.dataset.title;$('wvago').textContent=t.dataset.ago;$('wvk').textContent=(cur+1)+' / '+cs.length;
+  const f=t.querySelector('.wl-fav');$('wvfav').innerHTML=f?f.outerHTML:'';
+  $('wvgo').href=t.dataset.href;$('wvop').href=t.dataset.open;
+  const hst=(t.dataset.h||'').replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^www\./,'');
+  $('wvab').href='/site/'+encodeURIComponent(hst);$('wvcm').href='/compare?a='+encodeURIComponent(hst);$('wvab').style.display=$('wvcm').style.display=hst?'':'none';
+  $('wvrt').style.display=hst?'':'none';
+  v.classList.add('on');v.setAttribute('aria-hidden','false');paint();strip(cs);
+  try{history.replaceState(null,'','#v='+encodeURIComponent(t.dataset.title))}catch(e){}
+  if(cur>=cs.length-4)more();
 }
 function hide(){stop();v.classList.remove('on','zoom');v.setAttribute('aria-hidden','true');im.removeAttribute('src');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-grid.addEventListener('click',e=>{const hb=e.target.closest('.sg-heart');if(hb){e.preventDefault();e.stopPropagation();toggleFav(hb.dataset.h);return}const c=e.target.closest('.sg-card');if(!c||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();show(cards().indexOf(c))});
-document.getElementById('sgx').onclick=hide;document.getElementById('sgp').onclick=()=>show(i-1);document.getElementById('sgn').onclick=()=>show(i+1);
-document.getElementById('sgs').addEventListener('click',()=>v.classList.toggle('zoom'));document.getElementById('sgz').onclick=()=>v.classList.toggle('zoom');
-document.getElementById('sgf').onclick=()=>{const c=cards()[i];if(c)toggleFav(c.dataset.h)};
-function copy(btn,text,label){(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>{btn.textContent='✓ Copied'},()=>{btn.textContent='Not allowed'});setTimeout(()=>{btn.textContent=label},1600)}
-document.getElementById('sgc').onclick=function(){const o=cards()[i].dataset.open;copy(this,o.startsWith('http')?o:location.origin+o,'⧉ Copy link')};
-// a new screenshot of the website in view (front pages only): asked for, then waited for
-const rt=document.getElementById('sgrt');
-if(rt)rt.onclick=function(){const c=cards()[i];if(!c)return;const h=c.dataset.h,b=this,old='⟳ New screenshot';b.disabled=true;b.textContent='Asking …';
-  const done=()=>{const u='/shot/'+encodeURIComponent(h)+'.jxl?t='+Date.now();im.src=u;const p=c.querySelector('img.pic');if(p)p.src=u;b.textContent='✓ New screenshot';b.disabled=false;setTimeout(()=>{b.textContent=old},2500)};
-  const fail=m=>{b.textContent=m;b.disabled=false;setTimeout(()=>{b.textContent=old},3500)};
-  const poll=n=>fetch('/api/retake?site='+encodeURIComponent(h)).then(r=>r.json()).then(d=>{if(d.state==='done')done();else if(d.state==='failed')fail(d.message.slice(0,60));else if(n>0){b.textContent='Taking it … '+(46-n)*2+' s';setTimeout(()=>poll(n-1),2000)}else fail('Takes too long')}).catch(()=>fail('Could not ask'));
-  fetch('/api/retake?site='+encodeURIComponent(h),{method:'POST'}).then(r=>r.json()).then(d=>{if(d.state==='done')done();else if(d.state==='running')poll(45);else fail(d.message.slice(0,60))}).catch(()=>fail('Could not ask'))};
-const sb=document.getElementById('sgl'),bar=document.getElementById('sgbar');
+grid.addEventListener('click',e=>{const h=e.target.closest('.wl-h');if(h){e.preventDefault();e.stopPropagation();toggle(h.dataset.h);return}const t=e.target.closest('.wl-t');if(!t||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();show(vis().indexOf(t))});
+$('wvx').onclick=hide;$('wvp').onclick=()=>show(cur-1);$('wvn').onclick=()=>show(cur+1);
+$('wvf').onclick=()=>{const t=vis()[cur];if(t)toggle(t.dataset.h)};
+function copy(b,text,label){(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(()=>{b.textContent='✓ Copied'},()=>{b.textContent='Not allowed'});setTimeout(()=>{b.textContent=label},1600)}
+$('wvc').onclick=function(){const o=vis()[cur].dataset.open;copy(this,o.startsWith('http')?o:location.origin+o,'⧉ Copy link')};
+const lv=$('wlview');if(lv)lv.onclick=function(){copy(this,location.origin+location.pathname+location.search,'⧉ Link')};
+$('wvrt').onclick=function(){const t=vis()[cur];if(!t)return;const h=t.dataset.h,b=this,old='⟳ New screenshot';b.disabled=true;b.textContent='Asking …';
+  if(h.includes('/')){
+    const end=(m,ms)=>{b.style.background='';b.textContent=m;b.disabled=false;setTimeout(()=>{b.textContent=old},ms||9000)};
+    const bar=(m,p)=>{b.textContent=m;b.style.background='linear-gradient(90deg,var(--acc) '+p+'%,rgba(255,255,255,.1) '+p+'%)'};
+    const watch=()=>fetch('/screenshots/page?url='+encodeURIComponent(h)+'&t='+Date.now()).then(r=>r.json()).then(d=>{
+      if(d.state==='done'){const u='/pshot/'+d.key+'.jxl?t='+Date.now();im.src=u;const p=t.querySelector('img.pic');if(p)p.src=u;end('✅ Done in '+d.seconds+' s')}
+      else if(d.state==='failed')end('🚫 '+d.why,12000);
+      else if(d.state&&d.seconds<300){bar((d.state==='checking'?'⏳ Checking the page… ':'📸 Taking the picture… ')+d.seconds+' s',Math.min(95,8+d.seconds*4));setTimeout(watch,1000)}
+      else end('No news. Reload later.')}).catch(()=>end('Lost contact. Reload later.'));
+    fetch('/screenshots/page',{method:'POST',body:new URLSearchParams({url:h,retake:'1'})}).then(r=>{const a=new URL(r.url).searchParams.get('asked');
+      if(a==='yes'){bar('⏳ In line…',5);watch()}else end(a==='slow'?'5000 an hour reached, try later':a==='full'?'The line is full':'🚫 Not possible for this page')}).catch(()=>end('Could not ask'));return}
+  const t0=Date.now(),secs=()=>Math.round((Date.now()-t0)/1000);
+  const end=(m,ms)=>{b.style.background='';b.textContent=m;b.disabled=false;setTimeout(()=>{b.textContent=old},ms||9000)};
+  const bar=(m,p)=>{b.textContent=m;b.style.background='linear-gradient(90deg,var(--acc) '+p+'%,rgba(255,255,255,.1) '+p+'%)'};
+  const done=()=>{const u='/shot/'+encodeURIComponent(h)+'.jxl?t='+Date.now();im.src=u;const p=t.querySelector('img.pic');if(p)p.src=u;end('✅ Done in '+secs()+' s')};
+  const fail=m=>end('🚫 '+(/robots/.test(m)?'The site’s robots.txt does not allow it':/opt|noimageindex|noarchive|nosnippet/.test(m)?'The site does not want screenshots':/shows an error/.test(m)?'The site showed an error page':/bot|title card/.test(m)?'The site has a bot check':/IP address/.test(m)?'The page shows an IP address':(m||'It did not work').slice(0,90)),12000);
+  const poll=()=>fetch('/api/retake?site='+encodeURIComponent(h)+'&t='+Date.now()).then(r=>r.json()).then(d=>{if(d.state==='done')done();else if(d.state==='failed')fail(d.message);else if(secs()<300){bar('📸 Taking the picture… '+secs()+' s',Math.min(95,8+secs()*4));setTimeout(poll,1000)}else end('No news. Reload later.')}).catch(()=>end('Lost contact. Reload later.'));
+  bar('⏳ In line…',5);
+  fetch('/api/retake?site='+encodeURIComponent(h),{method:'POST'}).then(r=>r.json()).then(d=>{if(d.state==='done')done();else if(d.state==='running')poll();else fail(d.message)}).catch(()=>end('Could not ask'))};
+const sb=$('wvl'),bar=$('wvbar');
 function stop(){clearInterval(timer);timer=null;sb.textContent='▶ Slideshow';bar.classList.remove('go')}
-function play(){sb.textContent='❚❚ Pause';const tick=()=>{bar.classList.remove('go');void bar.offsetWidth;bar.classList.add('go')};tick();timer=setInterval(()=>{show(i+1);tick()},4000)}
+function play(){sb.textContent='❚❚ Pause';const tick=()=>{bar.classList.remove('go');void bar.offsetWidth;bar.classList.add('go')};tick();timer=setInterval(()=>{show(cur+1);tick()},4000)}
 sb.onclick=()=>timer?stop():play();
-const helpEl=document.getElementById('sghelp');helpEl.addEventListener('click',()=>{helpEl.hidden=true});
-function random(){const n=cards().length;if(n)show(Math.floor(Math.random()*n))}
-const rb=document.getElementById('sgrand');if(rb)rb.onclick=random;
+const help=$('wvh');help.onclick=()=>{help.hidden=true};
+function random(){const n=vis().length;if(n)show(Math.floor(Math.random()*n))}
+const rb=$('wlrand');if(rb)rb.onclick=random;
 document.addEventListener('keydown',e=>{
   const free=!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName);
-  if(e.key==='?'&&free){helpEl.hidden=!helpEl.hidden;return}
-  if(e.key==='Escape'&&!helpEl.hidden){helpEl.hidden=true;return}
+  if(e.key==='?'&&free){help.hidden=!help.hidden;return}
+  if(e.key==='Escape'&&!help.hidden){help.hidden=true;return}
   if(!v.classList.contains('on')){
-    if(e.key==='/'&&free){const f=document.querySelector('.ap-search input');if(f){e.preventDefault();f.focus();f.select()}}
-    else if((e.key==='r'||e.key==='R')&&free&&!e.ctrlKey&&!e.metaKey){random()}
+    if(e.key==='/'&&free){const f=document.querySelector('.wl-find input');if(f){e.preventDefault();f.focus();f.select()}}
+    else if((e.key==='r'||e.key==='R')&&free&&!e.ctrlKey&&!e.metaKey)random();
     return}
-  if(e.key==='Escape')hide();else if(e.key==='ArrowLeft')show(i-1);else if(e.key==='ArrowRight')show(i+1);else if(e.key==='z'||e.key==='Z')v.classList.toggle('zoom');else if(e.key==='s'||e.key==='S'){const c=cards()[i];if(c)toggleFav(c.dataset.h)}else if(e.key===' '){e.preventDefault();timer?stop():play()}});
-let sx=null;v.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});v.addEventListener('touchend',e=>{if(sx===null||v.classList.contains('zoom'))return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>60)show(i+(dx<0?1:-1));sx=null},{passive:true});
-// more pictures as the page is scrolled (or with the button): only the next ones are fetched and added under the ones already there
-let page=+grid.dataset.page,pages=+grid.dataset.pages,busy=false;const mb=document.getElementById('sgmb'),mw=document.getElementById('sgmore');
-function more(){
-  if(busy||page>=pages)return;busy=true;if(mb)mb.textContent='Loading…';
-  const days=grid.querySelectorAll('.sg-day'),ld=days.length?days[days.length-1].textContent:'';
-  fetch('/screenshots?'+grid.dataset.qs+'&p='+(page+1)+'&frag=1&lastday='+encodeURIComponent(ld)).then(r=>r.text()).then(h=>{grid.insertAdjacentHTML('beforeend',h);page++;fade(grid);paintHearts(grid);scrub();busy=false;if(mb)mb.textContent='Show more';if(page>=pages&&mw)mw.hidden=true;else watch()}).catch(()=>{busy=false;if(mb)mb.textContent='Try again'});
-}
+  if(e.key==='Escape')hide();else if(e.key==='ArrowLeft')show(cur-1);else if(e.key==='ArrowRight')show(cur+1);else if(e.key==='s'||e.key==='S'){const t=vis()[cur];if(t)toggle(t.dataset.h)}else if(e.key===' '){e.preventDefault();timer?stop():play()}});
+let sx=null;v.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});v.addEventListener('touchend',e=>{if(sx===null||v.classList.contains('zoom'))return;const dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>60)show(cur+(dx<0?1:-1));sx=null},{passive:true});
+// endless scrolling
+let page=+grid.dataset.page,pages=+grid.dataset.pages,busy=false;const mb=$('wlmb'),mw=$('wlmore');
+function more(){if(busy||page>=pages)return;busy=true;if(mb)mb.textContent='Loading…';
+  const days=grid.querySelectorAll('.wl-day'),ld=days.length?(days[days.length-1].firstChild.textContent||''):'';
+  fetch('/screenshots?'+grid.dataset.qs+'&p='+(page+1)+'&frag=1&lastday='+encodeURIComponent(ld)).then(r=>r.text()).then(h=>{grid.insertAdjacentHTML('beforeend',h);page++;fade(grid);paint();applyColor();busy=false;if(mb)mb.textContent='Show more';if(page>=pages&&mw)mw.hidden=true;else watch()}).catch(()=>{busy=false;if(mb)mb.textContent='Try again'})}
 if(mw&&page<pages){mw.hidden=false;if(mb)mb.onclick=more}
-let io=null;function watch(){if(!('IntersectionObserver' in window)||!mw)return;if(io)io.disconnect();io=new IntersectionObserver(es=>{if(es[0].isIntersecting)more()},{rootMargin:'700px'});io.observe(mw)}
+let io=null;function watch(){if(!('IntersectionObserver' in window)||!mw)return;if(io)io.disconnect();io=new IntersectionObserver(es=>{if(es[0].isIntersecting)more()},{rootMargin:'900px'});io.observe(mw)}
 watch();
-// the size of the pictures: a slider (remembered)
-const zs=document.getElementById('sgzoom');
-function size(px){grid.style.setProperty('--min',px+'px');try{localStorage.setItem('sgmin',px)}catch(e){}}
-if(zs){try{const s=+localStorage.getItem('sgmin');if(s>=140&&s<=480){zs.value=s;size(s)}}catch(e){}zs.oninput=()=>size(zs.value)}
-// the days along the right edge: one dot for each day, the day in view lights up, a click goes there
-const sc=document.getElementById('sgscrub');let so=null;
-function scrub(){
-  if(!sc)return;const ds=[...grid.querySelectorAll('.sg-day')];sc.textContent='';
-  ds.forEach(d=>{const b=document.createElement('button'),t=document.createElement('span');b.type='button';b.append(document.createElement('i'),t);t.textContent=d.textContent;b.setAttribute('aria-label',d.textContent);b.onclick=()=>d.scrollIntoView({behavior:'smooth',block:'start'});sc.append(b);d._b=b});
-  sc.hidden=ds.length<2;
-  if(so)so.disconnect();if(!('IntersectionObserver' in window))return;
-  so=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){sc.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));if(e.target._b)e.target._b.classList.add('on')}},{rootMargin:'-80px 0px -75% 0px'});
-  ds.forEach(d=>so.observe(d));
-}
-scrub();
-// the menu on a phone
-const mn=document.getElementById('sgmenu'),sd=document.querySelector('.ap-side');
-if(mn&&sd){mn.onclick=()=>sd.classList.toggle('open');document.addEventListener('click',e=>{if(sd.classList.contains('open')&&!sd.contains(e.target)&&e.target!==mn)sd.classList.remove('open')})}
-// a link to this view
-const lv=document.getElementById('sgview');if(lv)lv.onclick=function(){copy(this,location.origin+location.pathname+location.search,'⧉ Copy link to this view')};
-// a link to one picture: it opens when the page loads
-(function(){const m=/#v=(.+)$/.exec(location.hash);if(!m)return;const t=decodeURIComponent(m[1]),k=cards().findIndex(c=>c.dataset.title===t);if(k>=0)show(k)})();
-// new screenshots: the page asks now and then
-const total=+grid.dataset.total,nb=document.getElementById('sgnew');
-if(nb)setInterval(()=>{if(document.hidden)return;fetch('/screenshots?count=1').then(r=>r.json()).then(d=>{if(d.total>total){document.getElementById('sgnewn').textContent=(d.total-total).toLocaleString('en-GB');nb.classList.add('on')}}).catch(()=>{})},30000);
+(function(){const m=/#v=(.+)$/.exec(location.hash);if(!m)return;const t=decodeURIComponent(m[1]),k=vis().findIndex(x=>x.dataset.title===t);if(k>=0)show(k)})();
+const total=+grid.dataset.total,nb=$('wlnew');
+if(nb)setInterval(()=>{if(document.hidden)return;fetch('/screenshots?count=1').then(r=>r.json()).then(d=>{if(d.total>total){$('wlnewn').textContent=(d.total-total).toLocaleString('en-GB');nb.classList.add('on')}}).catch(()=>{})},30000);
 })();
 </script>`
 
@@ -306,7 +284,11 @@ type shotView struct {
 	Taken, Waiting, PerDay       int
 }
 
-// shotAppHTML: the whole app (sidebar, toolbar, gallery)
+// the colour swatches: name and the colour shown
+var shotColors = [][2]string{{"red", "#e5484d"}, {"orange", "#f76b15"}, {"yellow", "#f5d90a"}, {"green", "#30a46c"}, {"teal", "#12a594"}, {"blue", "#3e63dd"},
+	{"purple", "#8e4ec6"}, {"pink", "#d6409f"}, {"light", "#f1f3f5"}, {"dark", "#202225"}}
+
+// shotAppHTML: the whole page (floating bar with search and menus, the mosaic, the viewer)
 func shotAppHTML(v shotView) string {
 	var b strings.Builder
 	base := func(q, since, kind, sortBy, favs string) string {
@@ -316,8 +298,8 @@ func shotAppHTML(v shotView) string {
 		}
 		return u + shotExtra(kind, sortBy, favs)
 	}
-	item := func(icon, label, href string, n string, on bool) string {
-		cls := "ap-item"
+	pill := func(label, href, n string, on bool) string {
+		cls := "wl-p"
 		if on {
 			cls += " on"
 		}
@@ -325,78 +307,66 @@ func shotAppHTML(v shotView) string {
 		if n != "" {
 			small = "<small>" + n + "</small>"
 		}
-		return fmt.Sprintf(`<a class="%s" href="%s"><i>%s</i>%s%s</a>`, cls, html.EscapeString(href), icon, label, small)
+		return fmt.Sprintf(`<a class="%s" href="%s">%s%s</a>`, cls, html.EscapeString(href), label, small)
 	}
-	b.WriteString(`<div class=ap><aside class=ap-side><h2>Screenshots</h2>`)
-	fmt.Fprintf(&b, `<form class=ap-search method=get action=/screenshots><input name=q value="%s" placeholder="Find a website  ( / )" aria-label="Find a website">`, html.EscapeString(v.Q))
+
+	b.WriteString(`<div class=wl><header class=wl-bar><div class=wl-top>`)
+	fmt.Fprintf(&b, `<h1>Screenshots <b>·</b> Wall</h1><span class=wl-n>%s pictures · %s today · %s this week</span>`, commas(v.Total), commas(v.Today), commas(v.Week))
+	fmt.Fprintf(&b, `<form class=wl-find method=get action=/screenshots><input name=q value="%s" placeholder="Find a website   ( / )" aria-label="Find a website" autocomplete=off>`, html.EscapeString(v.Q))
 	for _, h := range [][2]string{{"since", v.Since}, {"kind", v.Kind}, {"sort", v.SortBy}, {"favs", v.Favs}} {
 		if h[1] != "" {
 			fmt.Fprintf(&b, `<input type=hidden name=%s value="%s">`, h[0], html.EscapeString(h[1]))
 		}
 	}
-	b.WriteString(`</form><div class=ap-h>Library</div>`)
-	b.WriteString(item("▦", "Everything", base(v.Q, v.Since, "", v.SortBy, ""), commas(v.Total), v.Kind == "" && !v.FavMode))
-	b.WriteString(item("🌐", "Website front pages", base(v.Q, v.Since, "sites", v.SortBy, ""), commas(v.Sites), v.Kind == "sites" && !v.FavMode))
-	b.WriteString(item("📄", "Single pages", base(v.Q, v.Since, "pages", v.SortBy, ""), commas(v.Pages), v.Kind == "pages" && !v.FavMode))
-	fav := ""
+	favCls := "wl-b"
 	if v.FavMode {
-		fav = " on"
+		favCls += " on"
 	}
-	fmt.Fprintf(&b, `<button class="ap-item%s" id=sgfavs type=button><i>♥</i>Favourites<small>0</small></button>`, fav)
-	b.WriteString(`<div class=ap-h>Taken</div>`)
-	b.WriteString(item("∞", "Any time", base(v.Q, "", v.Kind, v.SortBy, v.Favs), "", v.Since == ""))
-	for i, sw := range shotWindows {
-		b.WriteString(item("◷", sw.Label, base(v.Q, sw.Key, v.Kind, v.SortBy, v.Favs), commas(v.Counts[i]), v.Since == sw.Key))
-	}
-	b.WriteString(`<div class=ap-h>Order</div>`)
-	b.WriteString(item("↓", "Newest first", base(v.Q, v.Since, v.Kind, "", v.Favs), "", v.SortBy == ""))
-	b.WriteString(item("↑", "Oldest first", base(v.Q, v.Since, v.Kind, "old", v.Favs), "", v.SortBy == "old"))
-	b.WriteString(item("A", "A to Z", base(v.Q, v.Since, v.Kind, "az", v.Favs), "", v.SortBy == "az"))
-	b.WriteString(`<div class=ap-h>Last 14 days</div><div class=ap-days aria-hidden=true>`)
-	mx := 1
-	for _, n := range v.Daily {
-		mx = max(mx, n)
-	}
-	for i, n := range v.Daily {
-		d := time.Now().AddDate(0, 0, -(13 - i)).Format("2 Jan")
-		fmt.Fprintf(&b, `<i style="height:%d%%" title="%s: %s"></i>`, max(6, 100*n/mx), d, commas(n))
-	}
-	fmt.Fprintf(&b, `</div><div class=ap-stat><div><b>%s</b><small>new in 24 hours</small></div><div><b>%s</b><small>new this week</small></div></div></aside>`, commas(v.Today), commas(v.Week))
+	fmt.Fprintf(&b, `</form><div class=wl-btns><button class="%s" id=wlfavs type=button>♥ <small>0</small></button><button class=wl-b id=wlrand type=button>🎲 Random</button><button class=wl-b id=wlview type=button>⧉ Link</button></div></div>`, favCls)
 
-	// the toolbar and the gallery
-	title := "Everything"
-	switch {
-	case v.FavMode:
-		title = "Favourites"
-	case v.Kind == "sites":
-		title = "Website front pages"
-	case v.Kind == "pages":
-		title = "Single pages"
+	b.WriteString(`<div class=wl-row><span class=lab>Show</span>`)
+	b.WriteString(pill("Everything", base(v.Q, v.Since, "", v.SortBy, ""), commas(v.Total), v.Kind == "" && !v.FavMode))
+	b.WriteString(pill("Front pages", base(v.Q, v.Since, "sites", v.SortBy, ""), commas(v.Sites), v.Kind == "sites" && !v.FavMode))
+	b.WriteString(pill("Single pages", base(v.Q, v.Since, "pages", v.SortBy, ""), commas(v.Pages), v.Kind == "pages" && !v.FavMode))
+	b.WriteString(`<span class=lab>Taken</span>`)
+	b.WriteString(pill("Any time", base(v.Q, "", v.Kind, v.SortBy, v.Favs), "", v.Since == ""))
+	for i, sw := range shotWindows {
+		b.WriteString(pill(sw.Label, base(v.Q, sw.Key, v.Kind, v.SortBy, v.Favs), commas(v.Counts[i]), v.Since == sw.Key))
 	}
-	if v.Q != "" {
-		title += " · “" + html.EscapeString(v.Q) + "”"
+	b.WriteString(`<span class=lab>Order</span>`)
+	b.WriteString(pill("Newest", base(v.Q, v.Since, v.Kind, "", v.Favs), "", v.SortBy == ""))
+	b.WriteString(pill("Oldest", base(v.Q, v.Since, v.Kind, "old", v.Favs), "", v.SortBy == "old"))
+	b.WriteString(pill("A to Z", base(v.Q, v.Since, v.Kind, "az", v.Favs), "", v.SortBy == "az"))
+	b.WriteString(`<span class=lab>Colour</span>`)
+	for _, c := range shotColors {
+		fmt.Fprintf(&b, `<button type=button class=wl-sw data-c="%s" style="--sw:%s" aria-label="%s" title="%s"></button>`, c[0], c[1], c[0], c[0])
 	}
-	fmt.Fprintf(&b, `<section class=ap-main><div class=ap-bar><h1>%s<span class=cnt>%s pictures</span></h1><div class=ap-tools><button class=ap-menu id=sgmenu type=button>☰ Filters</button><label class=ap-zoom>Size <input id=sgzoom type=range min=140 max=480 step=10 value=250 aria-label="Size of the pictures"></label><button id=sgrand type=button>🎲 Random</button><button id=sgview type=button>⧉ Copy link to this view</button></div></div>`, title, commas(v.NList))
-	b.WriteString(`<div class=ap-new id=sgnew><span><b id=sgnewn>0</b> new screenshots</span><a href="">Show them</a></div>`)
+	b.WriteString(`<span class=lab>Size</span><input class=wl-size id=wlsize type=range min=160 max=640 step=10 value=300 aria-label="Size of the pictures"></div></header>`)
+
+	b.WriteString(`<div class=wl-new id=wlnew><span><b id=wlnewn>0</b> new screenshots</span><a href="">Show them</a></div>`)
 	favFlag := map[bool]string{true: "1", false: ""}[v.FavMode]
-	fmt.Fprintf(&b, `<div class=sg-grid data-page="%d" data-pages="%d" data-total="%d" data-favs="%s" data-qs="%s">`, v.Page, v.Last, v.Total, favFlag,html.EscapeString("q="+url.QueryEscape(v.Q)+"&since="+v.Since+shotExtra(v.Kind, v.SortBy, v.Favs)))
+	feat := ""
+	if v.Q == "" && v.Since == "" && v.SortBy == "" && v.Page == 1 && !v.FavMode && v.Kind == "" {
+		feat = " feat" // the first picture of the default view is four times as big
+	}
+	fmt.Fprintf(&b, `<div class="wl-grid%s" data-page="%d" data-pages="%d" data-total="%d" data-favs="%s" data-qs="%s">`, feat, v.Page, v.Last, v.Total, favFlag, html.EscapeString("q="+url.QueryEscape(v.Q)+"&since="+v.Since+shotExtra(v.Kind, v.SortBy, v.Favs)))
 	b.WriteString(shotUIGrid(v.Cards, v.SortBy, ""))
 	b.WriteString(`</div>`)
 	if len(v.Cards) == 0 {
 		msg := "No website matches."
 		if v.FavMode {
-			msg = "No favourites here yet. Click the ♡ on a picture to save it."
+			msg = "No favourites here yet. The ♡ on a picture saves it."
 		} else if v.Since != "" {
-			msg = "No screenshots were taken in that time. Try a longer time."
+			msg = "No screenshots were taken in that time. A longer time shows more."
 		}
-		b.WriteString(`<p class=sg-empty>` + msg + `</p>`)
+		b.WriteString(`<p class=wl-empty>` + msg + `</p>`)
 	}
-	b.WriteString(`<div class=sg-more id=sgmore hidden><button type=button id=sgmb>Show more</button></div>`)
+	b.WriteString(`<div class=wl-more id=wlmore hidden><button type=button id=wlmb>Show more</button></div>`)
 	if v.Last > 1 {
 		link := func(n int, label string) string {
 			return fmt.Sprintf(`<a class=pbtn href="/screenshots?q=%s&since=%s&p=%d%s">%s</a>`, url.QueryEscape(v.Q), v.Since, n, shotExtra(v.Kind, v.SortBy, v.Favs), label)
 		}
-		b.WriteString(`<div class=sg-pg>`)
+		b.WriteString(`<div class=wl-pg>`)
 		if v.Page > 1 {
 			b.WriteString(link(v.Page-1, "&larr; Previous"))
 		}
@@ -406,13 +376,13 @@ func shotAppHTML(v shotView) string {
 		}
 		b.WriteString(`</div>`)
 	}
-	fmt.Fprintf(&b, `<p class=sg-note>A page gets a screenshot when its result first shows up in a search. Today %d of %d automatic screenshots are used, %d are waiting in line. The pictures are JPEG XL: a browser that supports that format is needed to show them.</p></section></div><nav class=ap-scrub id=sgscrub aria-label="Days" hidden></nav>`, v.Taken, v.PerDay, v.Waiting)
+	fmt.Fprintf(&b, `<p class=wl-note>A page gets a screenshot when its result first shows up in a search. Today %d of %d automatic screenshots are used, %d are waiting in line. The pictures are JPEG XL: a browser that supports that format is needed.</p><p class=wl-note>The pictures are small previews of public pages, shown so that sites are easier to find. The pages and their content belong to the sites' owners. A site that asks not to be photographed (robots.txt, noimageindex, noarchive) is skipped. The owner of a site can have its screenshots deleted in the <a href="/webmaster">webmaster tools</a> or by writing to the address in the <a href="/impressum.txt">Impressum</a>.</p></div>`, v.Taken, v.PerDay, v.Waiting)
 	b.WriteString(shotUIJS)
 	return b.String()
 }
 
-// shotUICard: one picture of the gallery
-func shotUICard(e shotEntry) string {
+// shotUICardN: one tile of the mosaic; n is its place on the page (for the staggered entrance)
+func shotUICardN(e shotEntry, n int) string {
 	host := strings.TrimPrefix(hostOf(e.Host), "www.")
 	if host == "" {
 		host = strings.TrimPrefix(e.Host, "www.")
@@ -426,25 +396,28 @@ func shotUICard(e shotEntry) string {
 	img := shotImg(e)
 	badge := ""
 	if time.Since(e.At) < time.Hour {
-		badge = `<span class=new>New</span>`
+		badge = `<span class=nw>New</span>`
 	}
-	fav := fmt.Sprintf(`<span class=sg-fav style="background:hsl(%d 55%% 45%%)">%s<img src="/flowcdn/fav/%s.jxl" alt="" loading=lazy referrerpolicy=no-referrer onerror="this.remove()"></span>`, shotHue(host), html.EscapeString(initial), url.PathEscape(host))
-	heart := fmt.Sprintf(`<button class=sg-heart type=button data-h="%s" aria-label="Save to favourites" title="Save to favourites">♡</button>`, html.EscapeString(e.Host))
-	return fmt.Sprintf(`<a class=sg-card href="%s" rel="noopener noreferrer" data-img="%s" data-title="%s" data-href="%s" data-open="%s" data-ago="%s" data-h="%s">%s%s<img class=pic src="%s" alt="" loading=lazy width=250 height=156><span class=ov>%s<b>%s</b><small>%s</small></span></a>`,
-		href, img, title, href, html.EscapeString(shotOpen(e)), shotAgo(e.At), html.EscapeString(e.Host), badge, heart, img, fav, title, shotAgo(e.At))
+	hue := shotHue(host)
+	fav := fmt.Sprintf(`<span class=wl-fav style="background:hsl(%d 55%% 45%%)">%s<img src="/flowcdn/fav/%s.jxl" alt="" loading=lazy referrerpolicy=no-referrer onerror="this.remove()"></span>`, hue, html.EscapeString(initial), url.PathEscape(host))
+	heart := fmt.Sprintf(`<button class=wl-h type=button data-h="%s" aria-label="Save to favourites" title="Save">♡</button>`, html.EscapeString(e.Host))
+	return fmt.Sprintf(`<a class=wl-t style="--h:%d;--n:%d" href="%s" rel="noopener noreferrer" data-img="%s" data-title="%s" data-href="%s" data-open="%s" data-ago="%s" data-h="%s"><img class=pic src="%s" alt="" loading=lazy width=300 height=188>%s%s<span class=in>%s<b>%s</b><small>%s</small></span></a>`,
+		hue, n, href, img, title, href, html.EscapeString(shotOpen(e)), shotAgo(e.At), html.EscapeString(e.Host), img, badge, heart, fav, title, shotAgo(e.At))
 }
 
-// shotUIGrid: the pictures of one page of the gallery, with a heading for every new day (lastDay: the day the previous pictures ended with)
+func shotUICard(e shotEntry) string { return shotUICardN(e, 0) }
+
+// shotUIGrid: the tiles of one page, with a big heading for every new day (lastDay: the day the previous pictures ended with)
 func shotUIGrid(list []shotEntry, sortBy, lastDay string) string {
 	var b strings.Builder
-	for _, e := range list {
+	for i, e := range list {
 		if sortBy != "az" {
 			if d := shotDay(e.At); d != lastDay {
-				b.WriteString(`<div class=sg-day>` + html.EscapeString(d) + `</div>`)
+				b.WriteString(`<div class=wl-day>` + html.EscapeString(d) + `</div>`)
 				lastDay = d
 			}
 		}
-		b.WriteString(shotUICard(e))
+		b.WriteString(shotUICardN(e, i%24))
 	}
 	return b.String()
 }

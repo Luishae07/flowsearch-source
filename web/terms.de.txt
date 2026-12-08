@@ -1,0 +1,76 @@
+Danke, dass du Flowsearch nutzt!
+
+Flowsearch Nutzungsbedingungen
+
+Flowsearch ist Open-Source-Code auf GitHub, unter der Lizenz AGPL-3.0, im Repository Luishae07/flowsearch-source.
+
+Diese Bedingungen gelten für flowsearch.org: die Website, die API, den MCP-Server und die Datendumps. Auf anderen Instanzen können andere Nutzungsbedingungen gelten.
+
+Wer für flowsearch.org verantwortlich ist, steht im Impressum. Stand: 7. November 2026.
+
+
+Was du tun kannst
+
+Du kannst Flowsearch kostenlos nutzen: suchen, die API innerhalb ihrer Grenzen nutzen (60 Anfragen pro Minute, oder 10.000 mit einem API-Schlüssel), die täglichen Datendumps herunterladen sowie ein Konto und API-Schlüssel anlegen.
+Du kannst eine eigene Kopie des Codes unter der AGPL-3.0 betreiben.
+Du kannst das, was dir die API und die Datendumps liefern, in deinen eigenen Projekten verwenden, solange du diese Bedingungen und die Bedingungen der Websites einhältst, von denen die Inhalte stammen.
+Du kannst darum bitten, dass deine Website, eine Seite oder deine Screenshots entfernt werden oder dass dein Konto gelöscht wird. Wie das geht, steht im Impressum.
+
+
+Was du nicht tun darfst
+
+Nutze Flowsearch nicht für Hacking, DDoS-Angriffe oder andere rechtswidrige Handlungen.
+Überlaste Flowsearch nicht und umgehe die Grenzen nicht, zum Beispiel indem du viele Konten oder Schlüssel anlegst.
+Sammle die Ergebnisseiten der Suche nicht massenhaft. Für große Datenmengen nutze die API oder den täglichen Datendump.
+Gib deinen API-Schlüssel nicht weiter, verkaufe ihn nicht und veröffentliche ihn nicht. Er gehört nur dir, und du bist dafür verantwortlich, was damit gemacht wird.
+Sammle keine personenbezogenen Daten aus Forenbeiträgen oder Seiten, um Profile von Personen zu erstellen.
+Gib keine Kopie von Flowsearch als das offizielle flowsearch.org aus.
+
+
+API, Konten und Schlüssel
+
+Die Grenzen sind 60 Anfragen pro Minute für eine Adresse und 10.000 pro Minute für einen API-Schlüssel. Ein Schlüssel gehört zu einem Konto, und ein Konto kann bis zu 10 Schlüssel haben.
+Von einer Adresse aus kann 1 Konto am Tag und insgesamt 3 Konten angelegt werden.
+Wenn du ein Konto oder einen API-Schlüssel anlegst, dürfen wir es löschen, ändern oder sichern.
+Wir können einen Schlüssel oder ein Konto abschalten, wenn sie missbraucht werden, bei schwerem Missbrauch ohne Vorwarnung.
+
+
+Inhalte und Screenshots
+
+Die Webseiten, Forenbeiträge, Bilder und Screenshots, die Flowsearch zeigt, gehören ihren Eigentümern und Autoren, nicht uns. Flowsearch findet sie nur und zeigt kleine Vorschauen.
+
+Für Inhalte, die über die API kommen, gelten die Nutzungsbedingungen, die der Eigentümer der Website festgelegt hat.
+
+Wenn dir eine Website gehört und du sie, eine Seite oder ihre Screenshots hier nicht möchtest, kannst du sie in den Webmaster-Tools entfernen lassen oder an die Adresse im Impressum schreiben. Eine Website, die in ihrer robots.txt oder auf ihren Seiten darum bittet, nicht fotografiert zu werden, wird nicht fotografiert.
+
+
+Was wir mit deinen Daten machen
+
+Wir speichern nur die Daten, die auf der Datenschutzseite aufgelistet sind, und wir verwenden sie nur, um Flowsearch zu betreiben. Wir verkaufen deine Daten nicht und wir verfolgen dich nicht.
+
+
+Keine Gewähr
+
+Flowsearch ist kostenlos und wird so bereitgestellt, wie es ist. Es kann langsam, falsch, veraltet oder nicht erreichbar sein, und wir können es jederzeit ändern oder einstellen.
+
+Suchergebnisse, Vorschauen und Warnungen vor unsicheren Websites sind kein Versprechen. Links führen zu anderen Websites, für die wir nicht verantwortlich sind.
+
+
+Unsere Verantwortung
+
+Soweit das Gesetz es erlaubt, sind wir nicht verantwortlich für Schäden, die durch die Nutzung von Flowsearch entstehen. Das ändert nichts an unserer Verantwortung bei Vorsatz, grober Fahrlässigkeit oder bei Schäden an Leben, Körper oder Gesundheit.
+
+
+Wenn gegen die Bedingungen verstoßen wird
+
+Wir können eine Adresse sperren, einen Schlüssel abschalten, ein Konto löschen oder Inhalte entfernen, wenn gegen diese Bedingungen verstoßen wird oder der Dienst gefährdet ist.
+
+
+Änderungen
+
+Wir können diese Bedingungen ändern. Das Datum der letzten Änderung steht oben. Wenn du Flowsearch nach einer Änderung weiter nutzt, akzeptierst du die neuen Bedingungen.
+
+
+Recht und Kontakt
+
+Es gilt deutsches Recht. Um uns zu erreichen, nutze die Adresse im Impressum.

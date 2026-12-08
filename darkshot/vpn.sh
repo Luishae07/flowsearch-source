@@ -1,0 +1,21 @@
+#!/bin/sh
+# Makes the screenshot browser's own network (namespace "darkshot"): its only way out is the Proton VPN WireGuard tunnel
+# in /srv/secrets/proton_wg.conf. The rest of this machine keeps its normal connection. If the tunnel is down, nothing
+# gets out: there is no other route. Remove it with: ip netns del darkshot
+set -e
+ns=darkshot
+conf=/srv/secrets/proton_wg.conf
+# "vpn.sh de": a second network with a Swiss exit, for the screenshots of the German pages
+if [ "$1" = de ]; then ns=darkshot_ch; conf=/srv/secrets/proton_wg_ch.conf; fi
+# "vpn.sh grade-eu": an exit inside the EU (Poland), for the privacy grade as a visitor from the EU gets it
+if [ "$1" = grade-eu ]; then ns=darkshot_eu; conf=/srv/secrets/proton_wg_eu.conf; fi
+ip -n $ns link show wgshot >/dev/null 2>&1 && exit 0
+ip netns list | grep -q "^$ns\b" || ip netns add $ns
+ip -n $ns link set lo up
+ip link del wgshot 2>/dev/null || true
+ip link add wgshot type wireguard
+ip link set wgshot netns $ns # the encrypted packets still leave through the normal network, where the interface was made
+grep -v -E '^(Address|DNS)' "$conf" | ip netns exec $ns wg setconf wgshot /dev/stdin
+ip -n $ns addr add "$(sed -n 's/^Address *= *\([0-9./]*\).*/\1/p' "$conf")" dev wgshot
+ip -n $ns link set wgshot up
+ip -n $ns route add default dev wgshot

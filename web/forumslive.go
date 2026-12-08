@@ -26,6 +26,8 @@ var (
 	lcMu     sync.Mutex
 	lcOffset int64
 	lcLines  int
+	lcLoaded bool
+	lcSaved  time.Time
 )
 
 // savedPosts: how many posts the Lemmy file holds and the server of the newest one (the file only grows, so only the new part is read).
@@ -38,9 +40,28 @@ func savedPosts() (int, string) {
 	}
 	defer f.Close()
 	st, _ := f.Stat()
+	if !lcLoaded { // the count of before the restart: counting a 3.7 GB file from the start took minutes, and everything that asks for it waited
+		lcLoaded = true
+		var c struct {
+			Off   int64 `json:"off"`
+			Lines int   `json:"lines"`
+		}
+		if b, err := os.ReadFile(fsData + "/forums-linecount.json"); err == nil && json.Unmarshal(b, &c) == nil && c.Off > 0 && c.Off <= st.Size() {
+			lcOffset, lcLines = c.Off, c.Lines
+		}
+	}
 	if st.Size() < lcOffset {
 		lcOffset, lcLines = 0, 0
 	}
+	defer func() {
+		if time.Since(lcSaved) > 30*time.Second {
+			lcSaved = time.Now()
+			if b, err := json.Marshal(map[string]any{"off": lcOffset, "lines": lcLines}); err == nil {
+				os.WriteFile(fsData+"/forums-linecount.json.tmp", b, 0o644)
+				os.Rename(fsData+"/forums-linecount.json.tmp", fsData+"/forums-linecount.json")
+			}
+		}
+	}()
 	buf := make([]byte, 1<<20)
 	f.Seek(lcOffset, 0)
 	for {
@@ -76,9 +97,7 @@ var (
 // the crawl line is read fresh each time.
 func forumsLiveData() map[string]any {
 	flMu.Lock()
-	if flHeavy == nil || time.Since(flAt) > 3*time.Second {
-		flHeavy, flAt = forumsLiveHeavy(), time.Now()
-	}
+	heavyFresh()
 	out := map[string]any{}
 	for k, v := range flHeavy {
 		out[k] = v
@@ -88,6 +107,25 @@ func forumsLiveData() map[string]any {
 	out["sources"] = forumSources()
 	out["newest"] = justSaved(14)
 	return out
+}
+
+// heavyFresh (flMu held) renews the statistics when they are older than 3 seconds. It waits at most 400 ms for them: while the forum index is busy
+// (a word file is being written, which holds its lock), the numbers of before stay, so the live page and its stats never hang on the forums.
+func heavyFresh() {
+	if flHeavy != nil && time.Since(flAt) <= 3*time.Second {
+		return
+	}
+	ch := make(chan map[string]any, 1)
+	go func() { ch <- forumsLiveHeavy() }()
+	select {
+	case h := <-ch:
+		flHeavy, flAt = h, time.Now()
+	case <-time.After(400 * time.Millisecond):
+		if flHeavy == nil {
+			flHeavy = map[string]any{"total": 0, "communities": 0, "instances": 0, "top": []any{}, "loading": true}
+		}
+		flAt = time.Now().Add(-2500 * time.Millisecond) // ask again in half a second
+	}
 }
 
 func apiForumsLive(w http.ResponseWriter, r *http.Request) {
@@ -103,6 +141,9 @@ var forumReady atomic.Bool
 func forumsLiveHeavy() map[string]any {
 	if !forumReady.Load() {
 		go forumIndex()
+		if c, ok := loadHeavyCache(); ok { // the numbers of before the restart, until the index is loaded again
+			return c
+		}
 		n, _ := savedPosts()
 		return map[string]any{"total": n, "communities": 0, "instances": 0, "top": []any{}, "loading": true}
 	}
@@ -115,15 +156,61 @@ func forumsLiveHeavy() map[string]any {
 	for _, t := range top {
 		comm = append(comm, cc{t.C, t.N})
 	}
-	return map[string]any{"total": posts, "communities": communities, "instances": servers, "top": comm, "platforms": forumIndex().platformCounts(), "sites": forumIndex().topInstances(25), "languages": forumIndex().languagePosts(), "langs": forumIndex().languageCounts()}
+	out := map[string]any{"total": posts, "communities": communities, "instances": servers, "top": comm, "platforms": forumIndex().platformCounts(), "sites": forumIndex().topInstances(25), "languages": forumIndex().languagePosts(), "langs": forumIndex().languageCounts()}
+	saveHeavyCache(out)
+	return out
+}
+
+// The forum numbers are kept in a small file (at most once a minute), so that after a restart the page shows them at once instead of 0 while the index loads.
+var (
+	hcMu   sync.Mutex
+	hcSave time.Time
+)
+
+func saveHeavyCache(m map[string]any) {
+	hcMu.Lock()
+	defer hcMu.Unlock()
+	if time.Since(hcSave) < time.Minute {
+		return
+	}
+	hcSave = time.Now()
+	if b, err := json.Marshal(m); err == nil {
+		os.WriteFile(fsData+"/forums-stats-cache.json.tmp", b, 0o644)
+		os.Rename(fsData+"/forums-stats-cache.json.tmp", fsData+"/forums-stats-cache.json")
+	}
+}
+
+func loadHeavyCache() (map[string]any, bool) {
+	b, err := os.ReadFile(fsData + "/forums-stats-cache.json")
+	if err != nil {
+		return nil, false
+	}
+	var c struct {
+		Total       int            `json:"total"`
+		Communities int            `json:"communities"`
+		Instances   int            `json:"instances"`
+		Languages   int            `json:"languages"`
+		Platforms   map[string]int `json:"platforms"`
+		Langs       map[string]int `json:"langs"`
+		Top         []struct {
+			C string `json:"c"`
+			N int    `json:"n"`
+		} `json:"top"`
+		Sites []instCount `json:"sites"`
+	}
+	if json.Unmarshal(b, &c) != nil || c.Total == 0 {
+		return nil, false
+	}
+	if n, _ := savedPosts(); n > c.Total { // the posts file has grown since: show the larger number
+		c.Total = n
+	}
+	return map[string]any{"total": c.Total, "communities": c.Communities, "instances": c.Instances, "top": c.Top, "platforms": c.Platforms, "sites": c.Sites, "languages": c.Languages, "langs": c.Langs, "loading": true}, true
 }
 
 // foSummary: the forum numbers that go into the /live stats message (and so into the MCP stats): posts per platform, language forum posts, sites, communities.
 func foSummary() map[string]int {
 	flMu.Lock()
-	if flHeavy == nil || time.Since(flAt) > 3*time.Second {
-		flHeavy, flAt = forumsLiveHeavy(), time.Now()
-	}
+	heavyFresh()
 	h := flHeavy
 	flMu.Unlock()
 	out := map[string]int{}
@@ -212,7 +299,7 @@ func forumSources() map[string]any {
 	if st, err := os.Stat(fsData + "/flowforum-cursor.txt"); err == nil {
 		last = st.ModTime().Unix()
 	}
-	return map[string]any{"lemmy": l, "discourse": d, "flowforum": f, "flowforum_last": last, "gh": forumCrawlGitHub()}
+	return map[string]any{"lemmy": l, "discourse": d, "flowforum": f, "flowforum_last": last, "gh": forumCrawlCloud()}
 }
 
 var (
@@ -329,7 +416,7 @@ func justSaved(n int) []map[string]any {
 	var out []map[string]any
 	for i := len(lines) - 1; i >= 1; i-- { // the first line of the piece may be cut
 		var p lemmyPost
-		if json.Unmarshal([]byte(lines[i]), &p) != nil || p.U == "" || adultText(p.T) || adultText(p.Community) || adultHost(p.Instance) {
+		if json.Unmarshal([]byte(lines[i]), &p) != nil || p.U == "" || adultText(p.T) || adultText(p.Community) || nsfwSlugAt(p.Community, p.Instance) || adultHost(p.Instance) || forumBlocked(p.Instance) {
 			continue
 		}
 		kind := p.Platform

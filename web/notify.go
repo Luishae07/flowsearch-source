@@ -133,6 +133,14 @@ func dailyRecrawlLoop() {
 }
 
 func runDailyRecrawl() {
+	// all sites go into ONE job (the free Scrapy Cloud unit runs one at a time), behind anything an owner asked for by hand
+	var lines []string
+	listed := map[string]bool{}
+	defer func() {
+		if len(lines) > 0 {
+			go scrapyRun(url.Values{"only": {strings.Join(lines, "\n")}, "lang": {"any"}, "priority": {"2"}})
+		}
+	}()
 	for _, dir := range []string{submittedUsersDir, submittedUsersDeDir} {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -160,9 +168,11 @@ func runDailyRecrawl() {
 				}
 				done[site] = true
 				recordSiteHistory(site)
-				triggerSiteCrawl(site, "any", line)
-				addNotification(user, site, "Daily recrawl started")
-				time.Sleep(2 * time.Second) // stagger GitHub Actions triggers instead of firing hundreds at once
+				if !listed[line] {
+					listed[line] = true
+					lines = append(lines, line)
+				}
+				addNotification(user, site, "Daily recrawl queued")
 			}
 			f.Close()
 		}

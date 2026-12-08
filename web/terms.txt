@@ -1,0 +1,76 @@
+Thank you for using Flowsearch!
+
+Flowsearch Terms of Use
+
+Flowsearch is open source code on GitHub, under the AGPL-3.0 license, in the Luishae07/flowsearch-source repository.
+
+These terms apply to flowsearch.org: the website, the API, the MCP server and the data dumps. On other instances, the terms of use may be different.
+
+The person responsible for flowsearch.org is named in the Impressum. Last updated: 7 November 2026.
+
+
+What you can do
+
+You can use Flowsearch for free: search, use the API within its limits (60 requests a minute, or 10,000 with an API key), download the daily data dumps, and make an account and API keys.
+You can run your own copy of the code under the AGPL-3.0.
+You can use what the API and the data dumps give you in your own projects, as long as you follow these terms and the terms of the sites the content comes from.
+You can ask for your website, a page or your screenshots to be removed, or for your account to be deleted. The way to ask is in the Impressum.
+
+
+What you cannot do
+
+Do not use Flowsearch for hacking, DDoSing or any other illegal activity.
+Do not overload Flowsearch, and do not get around the limits, for example by making many accounts or keys.
+Do not collect the search result pages in bulk. For lots of data, use the API or the daily data dump.
+Do not share, sell or publish your API key. It is yours alone, and you are responsible for what is done with it.
+Do not collect people's personal data from forum posts or pages to build profiles of them.
+Do not present a copy of Flowsearch as the official flowsearch.org.
+
+
+API, accounts and keys
+
+The limits are 60 requests a minute for an address, and 10,000 a minute for an API key. A key belongs to an account, and an account can hold up to 10 keys.
+An address can make 1 account a day and 3 in all.
+If you make an account or an API key, we are able to delete, change or back up it.
+We can switch off a key or an account that is abused, without warning if it is serious.
+
+
+Content and screenshots
+
+The web pages, forum posts, pictures and screenshots that Flowsearch shows belong to their owners and authors, not to us. Flowsearch only finds them and shows small previews.
+
+Content that comes through the API has its own terms of use, set by the owner of the website.
+
+If you own a site and do not want it, a page or its screenshots here, you can have it removed in the webmaster tools or by writing to the address in the Impressum. A site that asks not to be photographed in its robots.txt or its pages is not photographed.
+
+
+What we do with your data
+
+We only keep the data that is listed on the privacy page, and we only use it to run Flowsearch. We do not sell your data and we do not track you.
+
+
+No guarantee
+
+Flowsearch is free and comes as it is. It can be slow, wrong, out of date or down, and we can change it or stop it at any time.
+
+Search results, previews and warnings about unsafe sites are not a promise. Links lead to other websites, and we are not responsible for them.
+
+
+Our responsibility
+
+As far as the law allows, we are not responsible for damage that comes from using Flowsearch. This does not change our responsibility for intent, gross negligence, or harm to life, body or health.
+
+
+If the terms are broken
+
+We can block an address, switch off a key, delete an account or remove content, if these terms are broken or the service is put at risk.
+
+
+Changes
+
+We can change these terms. The date of the last change is at the top. If you keep using Flowsearch after a change, you accept the new terms.
+
+
+Law and contact
+
+German law applies. To reach us, use the address in the Impressum.

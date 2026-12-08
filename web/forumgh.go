@@ -1,58 +1,26 @@
 package main
 
-// The forum crawl runs on GitHub Actions (workflow forumcrawl.yml in Luishae07/flowsearch), so the Sources card of the Forums tab asks GitHub
-// about its latest run (cached for 20 seconds; with the token GitHub allows 5000 calls an hour).
+// The forum crawl runs on Scrapy Cloud (the spider "forum"), so the Sources card of the Forums tab shows its newest job (crawlrun.go).
 
-import (
-	"encoding/json"
-	"net/http"
-	"os"
-	"strings"
-	"sync"
-	"time"
-)
-
-var (
-	fgMu   sync.Mutex
-	fgAt   time.Time
-	fgData = map[string]any{"status": "unknown"}
-)
-
-func forumCrawlGitHub() map[string]any {
-	fgMu.Lock()
-	defer fgMu.Unlock()
-	if time.Since(fgAt) < 20*time.Second {
-		return fgData
+// forumCrawlCloud: the newest forum job, in the words the Forums tab's script knows.
+func forumCrawlCloud() map[string]any {
+	runs := crawlJobs()
+	if runs == nil {
+		return map[string]any{"status": "unknown"}
 	}
-	fgAt = time.Now() // also after a failure: GitHub is not asked again for 20 seconds
-	req, _ := http.NewRequest("GET", "https://api.github.com/repos/Luishae07/flowsearch/actions/workflows/forumcrawl.yml/runs?per_page=1", nil)
-	req.Header.Set("User-Agent", "flowsearch-live")
-	req.Header.Set("Accept", "application/vnd.github+json")
-	if tk, err := os.ReadFile(fsSecrets + "/github_token.txt"); err == nil {
-		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(tk)))
+	if len(runs) == 0 {
+		return map[string]any{"status": "none"}
 	}
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
-	if err != nil {
-		return fgData
+	r := runs[0]
+	status, conclusion := "in_progress", ""
+	switch r.State {
+	case "pending":
+		status = "queued"
+	case "finished":
+		status, conclusion = "completed", "success"
+		if r.Reason != "finished" && r.Reason != "closespider_timeout" {
+			conclusion = r.Reason
+		}
 	}
-	defer resp.Body.Close()
-	var j struct {
-		Runs []struct {
-			Status       string `json:"status"`
-			Conclusion   string `json:"conclusion"`
-			RunStartedAt string `json:"run_started_at"`
-			UpdatedAt    string `json:"updated_at"`
-			HTMLURL      string `json:"html_url"`
-		} `json:"workflow_runs"`
-	}
-	if json.NewDecoder(resp.Body).Decode(&j) != nil {
-		return fgData
-	}
-	if len(j.Runs) == 0 {
-		fgData = map[string]any{"status": "none"}
-		return fgData
-	}
-	r := j.Runs[0]
-	fgData = map[string]any{"status": r.Status, "conclusion": r.Conclusion, "started": r.RunStartedAt, "updated": r.UpdatedAt, "url": r.HTMLURL}
-	return fgData
+	return map[string]any{"status": status, "conclusion": conclusion, "started": r.Started, "updated": r.Updated, "posts": r.Posts, "forums": r.Forums}
 }

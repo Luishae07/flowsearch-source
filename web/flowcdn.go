@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -108,44 +107,7 @@ func flowcdnVendor(w http.ResponseWriter, r *http.Request) {
 	flowcdnVendorFS.ServeHTTP(w, r)
 }
 
-// flowcdnTile hands out the map tiles of the map card from our own maps app (maptiles, port 8820, which keeps a disk cache of the tiles it has
-// fetched): /flowcdn/tiles/{z}/{x}/{y}.png is the app's "osm-standard" tile. The dark look is done by CSS in the browser.
-var tileHTTP = &http.Client{Timeout: 15 * time.Second}
-
-func flowcdnTile(w http.ResponseWriter, r *http.Request) {
-	parts := strings.Split(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/flowcdn/tiles/"), ".png"), "/")
-	if len(parts) != 3 {
-		http.NotFound(w, r)
-		return
-	}
-	var n [3]int
-	for i, p := range parts {
-		v, err := strconv.Atoi(p)
-		if err != nil || v < 0 || len(p) > 8 {
-			http.NotFound(w, r)
-			return
-		}
-		n[i] = v
-	}
-	z := n[0]
-	if z > 19 || n[1] >= 1<<z || n[2] >= 1<<z { // a tile that does not exist at that zoom
-		http.NotFound(w, r)
-		return
-	}
-	resp, err := tileHTTP.Get("http://127.0.0.1:8820/tile/osm-standard/" + parts[0] + "/" + parts[1] + "/" + parts[2] + ".png")
-	if err != nil {
-		http.Error(w, "tile server not reachable", http.StatusBadGateway)
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		http.Error(w, "no tile", http.StatusBadGateway)
-		return
-	}
-	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Cache-Control", "public, max-age=604800") // a week
-	io.Copy(w, io.LimitReader(resp.Body, 2<<20))
-}
+// (There are no map tiles here any more: /flowcdn/tiles/ answers 404, see main.go. The map card is the Mesh Atlas in a frame.)
 
 // flowcdnYouTube hands out YouTube video thumbnails as JPEG XL: /flowcdn/yt/<video id>.jxl. The first request fetches the picture from
 // YouTube (this server asks, not the visitor's browser), recompresses the JPEG without loss and keeps it in /media/data/flowcdn/yt/.

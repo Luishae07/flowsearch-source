@@ -1,18 +1,16 @@
 package main
 
 // Screenshots for search results: when a results page shows a result whose page has no screenshot yet, one of that very page
-// (not just the site's front page) is taken in the background (Browser Use), so the next search has its preview. Pages wait in
-// a line, two are photographed at a time, at most 1000 a day, and a page that was tried is not tried again for a week.
+// (not just the site's front page) is fetched in the background from the Wayback Machine, if it holds one (wayback.go), so the
+// next search has its preview. Pages wait in a line, at most 1000 a day, and a page that was tried is not tried again for a week.
 
 import (
-	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -54,13 +52,14 @@ func pageShotFile(key string) string {
 }
 
 func init() {
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 5; i++ { // as many as the screenshot browser has tabs
 		go func() {
 			for j := range resultShotLine {
 				if !resultShotAllowed() {
 					continue // the day's quota is used; the page is asked again after a week
 				}
-				if !surpriseSafe(j.host, j.title, j.url, j.desc) { // the same adult check as Surprise me: nothing unsuitable is photographed
+				if err := askedPageSafe(j.host, j.url); err != nil { // the adult check (shotsafe.go, DeepSeek): nothing unsuitable is photographed
+					log.Printf("result screenshot of %s skipped: %v", j.url, err)
 					continue
 				}
 				start := time.Now()
@@ -76,28 +75,26 @@ func init() {
 
 // takePageShot opens the exact page in a browser (Browser Use) and keeps a JPEG XL screenshot of it.
 func takePageShot(raw string) error {
+	if out, why := shotOptedOut(raw); out { // the site asks not to be photographed (robots.txt, noimageindex, noarchive ...): nothing is taken, and what is held goes
+		shotDeleteKey(pageShotKey(raw))
+		return fmt.Errorf("%w: %s", errShotOptOut, why)
+	}
 	target := strings.TrimPrefix(strings.TrimPrefix(raw, "https://"), "http://")
 	img, err := buShot(target)
 	if err != nil {
 		return err
 	}
-	saved := false
-	if bot, d := botCheckShot(img); bot { // a bot-check page is no preview: the Wayback Machine's saved copy of the page is photographed instead
-		copyImg, cerr := savedCopyShot(raw)
-		if cerr != nil {
-			return fmt.Errorf("%w (distance %.3f) %v", errBotCheck, d, cerr)
-		}
-		img, saved = copyImg, true
+	saved := false // our own browser takes every preview
+	if bot, d := botCheckShot(img); bot { // a bot-check page is no preview
+		return fmt.Errorf("%w (distance %.3f)", errBotCheck, d)
 	}
-	var out, errb bytes.Buffer
-	enc := exec.Command("cjxl", "-", "-", "-q", "90", "-e", "7")
-	enc.Stdin, enc.Stdout, enc.Stderr = bytes.NewReader(img), &out, &errb
-	if err := enc.Run(); err != nil || out.Len() == 0 {
-		return fmt.Errorf("JPEG XL encoding failed: %v %s", err, strings.TrimSpace(errb.String()))
+	out, err := shotEncode(img) // a small preview (at most 720 pixels wide), not a copy of the page
+	if err != nil {
+		return err
 	}
 	os.MkdirAll(pageShotDir, 0o755)
 	key := pageShotKey(raw)
-	if err := os.WriteFile(pageShotDir+"/"+key+".jxl", out.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(pageShotDir+"/"+key+".jxl", out, 0o644); err != nil {
 		return err
 	}
 	markSavedCopy(pageShotDir+"/"+key+".wb", saved)

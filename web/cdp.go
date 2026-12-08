@@ -1,7 +1,7 @@
 package main
 
-// Browser Use Cloud: a real Chrome we rent by the second. buCreate starts one, the page's DevTools (CDP) WebSocket
-// is driven by the small own WebSocket + CDP client below, and buStop ends it (and the billing).
+// A real Chrome on a GitHub Actions runner (bubridge.go: buCreate starts one, buStop ends it). The page's DevTools (CDP) WebSocket
+// is driven by the small own WebSocket + CDP client below.
 
 import (
 	"bufio"
@@ -16,109 +16,19 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 )
 
-const buAPI = "https://api.browser-use.com/api/v4/browsers"
+// (buCreate and buStop are in bubridge.go: the browser is a GitHub Actions job, not a rented one.)
 
-func buKey() string {
-	b, _ := os.ReadFile(fsSecrets + "/browseruse_key")
-	return strings.TrimSpace(string(b))
-}
-
-func buCall(method, u string, body, out any) error {
-	var rd io.Reader
-	if body != nil {
-		b, _ := json.Marshal(body)
-		rd = strings.NewReader(string(b))
-	}
-	req, _ := http.NewRequest(method, u, rd)
-	req.Header.Set("X-Browser-Use-API-Key", buKey())
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{Timeout: 40 * time.Second}).Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("Browser Use answered %d", resp.StatusCode)
-	}
-	if out != nil {
-		return json.Unmarshal(data, out)
-	}
-	return nil
-}
-
-func buCreate() (id, cdpURL string, err error) {
-	var r struct {
-		ID     string `json:"id"`
-		CdpURL string `json:"cdpUrl"`
-	}
-	if err = buCall("POST", buAPI, map[string]any{"proxyCountryCode": nil}, &r); err != nil {
-		return
-	}
-	buLiveMu.Lock()
-	buLive[r.ID] = true
-	buLiveMu.Unlock()
-	return r.ID, r.CdpURL, nil
-}
-
-var buLive = map[string]bool{} // browsers a session of ours is using right now
-var buLiveMu sync.Mutex
-
-// buStop ends a browser for good: it asks again until the service answers.
-func buStop(id string) {
-	for i := 0; i < 5; i++ {
-		if buCall("PATCH", buAPI+"/"+id, map[string]string{"action": "stop"}, nil) == nil {
-			break
-		}
-		time.Sleep(time.Duration(i+1) * time.Second)
-	}
-	buLiveMu.Lock()
-	delete(buLive, id)
-	buLiveMu.Unlock()
-}
-
-// buSweep stops every browser of the account that no session of ours is using (left over after a crash or restart).
-func buSweep() {
-	var r struct {
-		Items []struct {
-			ID     string `json:"id"`
-			Status string `json:"status"`
-		} `json:"items"`
-	}
-	if buCall("GET", buAPI+"?pageSize=100", nil, &r) != nil {
-		return
-	}
-	for _, b := range r.Items {
-		buLiveMu.Lock()
-		mine := buLive[b.ID]
-		buLiveMu.Unlock()
-		if _, err := os.Stat(fsRun + "/flowsearch-browsers/" + b.ID); err == nil {
-			mine = true // a separate program (the Amazon crawl) is using this one and has left its name here
-		}
-		if b.Status != "stopped" && !mine {
-			buStop(b.ID)
-		}
-	}
-}
-
-func init() {
-	go func() {
-		for {
-			buSweep()
-			time.Sleep(30 * time.Second)
-		}
-	}()
-}
-
-// buPageWS finds the DevTools WebSocket of the browser's first tab.
+// buPageWS finds the DevTools WebSocket of the browser's first tab. For a "bridge:<id>" browser the runner has already picked the tab.
 func buPageWS(cdpURL string) (string, error) {
+	if strings.HasPrefix(cdpURL, "bridge:") {
+		return cdpURL, nil
+	}
 	var last error
 	for i := 0; i < 40; i++ {
 		resp, err := http.Get(strings.TrimRight(cdpURL, "/") + "/json/list")
@@ -155,6 +65,9 @@ type wsConn struct {
 }
 
 func wsDial(raw string) (*wsConn, error) {
+	if strings.HasPrefix(raw, "bridge:") {
+		return bridgeDial(strings.TrimPrefix(raw, "bridge:"))
+	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return nil, err
@@ -418,7 +331,7 @@ func buRun(site string, fast bool, fn func(c *cdpConn) error) error {
 	}
 	if !fast {
 		time.Sleep(1500 * time.Millisecond)
-		waitForCaptcha(c) // a challenge page: Browser Use solves it by itself, so wait 3 seconds at a time until the real page is there
+		waitForCaptcha(c) // a challenge page: wait 3 seconds at a time in case it passes by itself and the real page appears
 	}
 	return fn(c)
 }
@@ -462,23 +375,9 @@ func waitForCaptcha(c *cdpConn) bool {
 	return true
 }
 
+// buShot: the screenshot of a page (given without "https://"): taken by our own browser in dark mode (darkshot.go).
 func buShot(site string) (img []byte, err error) {
-	err = buOnce(site, func(c *cdpConn) error {
-		// no scrollbar, the top of the page, a moment for animations to settle; exactly the first 1280 x 720 pixels
-		c.call("Runtime.evaluate", map[string]any{"expression": "(()=>{const s=document.createElement('style');s.textContent='html{scrollbar-width:none!important}::-webkit-scrollbar{display:none!important}';document.documentElement.appendChild(s);window.scrollTo(0,0)})()"})
-		time.Sleep(1200 * time.Millisecond)
-		r, e := c.call("Page.captureScreenshot", map[string]any{"format": "png", "clip": map[string]any{"x": 0, "y": 0, "width": 1280, "height": 720, "scale": 1.5}})
-		if e != nil {
-			return e
-		}
-		var d struct {
-			Data string `json:"data"`
-		}
-		json.Unmarshal(r, &d)
-		img, e = base64.StdEncoding.DecodeString(d.Data)
-		return e
-	})
-	return
+	return darkShot("https://" + site)
 }
 
 func buText(site string) (text string, err error) {

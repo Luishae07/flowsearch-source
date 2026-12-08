@@ -34,7 +34,7 @@ func tabNav(q, tab string) string {
 		}
 		return `<a` + cls + ` href="` + href + `">` + label + `</a>`
 	}
-	return `<nav class="seg2 stabs" style="margin:0 0 16px" aria-label="Kind of results">` + one("All", "") + one("Videos", "videos") + one("Shopping", "shopping") + one("Roblox", "roblox") + one("Forums", "forums") + one("Stack Overflow", "stack") + `</nav>`
+	return `<nav class="seg2 stabs" style="margin:0 0 16px" aria-label="Kind of results">` + one("All", "") + one("Videos", "videos") + one("Shopping", "shopping") + `<a href="/images?q=` + url.QueryEscape(q) + `">Images</a>` + one("Roblox", "roblox") + one("Forums", "forums") + one("Stack Overflow", "stack") + one("Packages", "packages") + one("Public cameras", "webcams") + `<a href="https://mesh.flowsearch.org/cesium.html">3D scans ↗</a></nav>`
 }
 
 // amzItem is a product with what the Amazon crawl (cmd/amzdata) read from its page.

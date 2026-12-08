@@ -54,6 +54,10 @@ func retakePublic(w http.ResponseWriter, r *http.Request) {
 		retakeReply(w, 405, "failed", "POST starts a screenshot, GET asks how far it is.")
 		return
 	}
+	if !shotPass(r) { // only a person's browser, with a ticket (shotguard.go)
+		retakeReply(w, 403, "failed", "Only a browser on this website can ask for a screenshot. Reload the page and try again.")
+		return
+	}
 	if isBlocked(site) || adultHost(site) {
 		retakeReply(w, 403, "failed", "No screenshot is taken of that website.")
 		return

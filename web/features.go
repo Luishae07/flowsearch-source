@@ -9,6 +9,7 @@ package main
 //   /site/X    what Flowsearch knows about one website: its screenshot, how many pages, the pages, the links
 
 import (
+	"cmp"
 	"encoding/base64"
 	"fmt"
 	"html"
@@ -80,9 +81,10 @@ func morePage(w http.ResponseWriter, r *http.Request) {
 		card("/wall", "🧱", "Screenshot wall", "A wall of websites that scrolls by itself. Good on a big screen.") +
 		card("/quiz", "🎯", "Guess the website", "A screenshot and four names. How many in a row?") +
 		card("/compare", "⇆", "Compare", "Two websites on top of each other, with a slider.") +
+		card("https://mesh.flowsearch.org/cesium.html", "🏙", "3D city scans", "Fly through real 3D photo scans of Berlin, New York, Vienna, Zürich, Hamburg and more, in your browser.") +
 		card("/tools", "🧰", "Tools", "Calculator, units, time in a city, hashes, dice, timer and more.") +
 		card("/live", "📡", "Live", "What Flowsearch is reading right now, and how big it is getting.") +
-		card("/chat", "💬", "AI mode", "Ask a question and get an answer with sources.") +
+		aiOnly(card("/chat", "💬", "AI mode", "Ask a question and get an answer with sources.")) +
 		card("/surprise?pick=page", "🎲", "Surprise me", "A random page from the whole index.") +
 		card("/minecraft", "⛏", "Minecraft", "Videos and results about Minecraft.") +
 		card("/settings", "⚙", "Settings", "How Flowsearch looks and works.") + `</div>`
@@ -105,13 +107,11 @@ func toolsPage(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
 	b.WriteString(`<h1>Tools</h1><p class=lead>Type a calculation, a unit, a city, a colour, something to hash ... and the answer appears. Nothing is sent to other sites.</p>`)
 	fmt.Fprintf(&b, `<form method=get action=/tools><input class=fld name=q value="%s" placeholder="for example: 5 km in miles" autofocus aria-label="What to work out"><button class=btn type=submit>Work it out</button></form>`, html.EscapeString(q))
-	if q != "" {
-		if c := instantCard(q); c != "" {
-			b.WriteString(c)
-		} else {
-			b.WriteString(`<div class=ft-box>No tool answers that. Try one of the examples below, or <a href="/search?q=` + url.QueryEscape(q) + `">search for it</a>.</div>`)
-		}
-	}
+	// the answer is made in the browser (flowsearch-tools.js, the same code as the server's tools, as WebAssembly), also while you type
+	b.WriteString(`<div id=tool-out data-flow-tool data-force data-q="` + html.EscapeString(q) + `"></div>`)
+	b.WriteString(`<template id=tool-none><div class=ft-box>No tool answers that. Try one of the examples below, or <a data-search href="/search?q=` + url.QueryEscape(q) + `">search for it</a>.</div></template>`)
+	b.WriteString(`<noscript><div class=ft-box>The tools run in your browser: please turn on JavaScript.</div></noscript>`)
+	b.WriteString(`<script src="/flowcdn/vendor/flowsearch-tools.js?v=1" defer></script>`)
 	b.WriteString(`<h2>Examples</h2><div class=chips>`)
 	for _, e := range toolExamples {
 		fmt.Fprintf(&b, `<a href="/tools?q=%s" title="%s">%s</a>`, url.QueryEscape(e[1]), html.EscapeString(e[0]), html.EscapeString(e[1]))
@@ -250,16 +250,43 @@ func sitePage(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	ids, _ := ix.HostDocPage(host, 0, 24)
+	var listed []record
+	own, front := "", "" // the site's own words about itself: from its front page if that is among these
+	for _, id := range ids {
+		d, ok := ix.Doc(id)
+		if !ok {
+			continue
+		}
+		rec := load(d)
+		if rec.URL == "" || adultPage(d.Host, rec.Title, rec.Description) || isPageRemoved(rec.URL, rec.Title) {
+			continue
+		}
+		listed = append(listed, rec)
+		desc := strings.Join(strings.Fields(rec.Description), " ")
+		if u, err := url.Parse(rec.URL); err == nil && strings.Trim(u.Path, "/") == "" && u.RawQuery == "" && len(desc) > 30 {
+			front = desc
+		} else if own == "" && len(desc) > 60 {
+			own = desc
+		}
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `<h1>%s</h1><p class=lead>What Flowsearch knows about this website.</p><div class=sp-top><div>`, html.EscapeString(host))
+	fmt.Fprintf(&b, `<h1>%s</h1><p class=lead>The %s website: screenshot, privacy score and pages, as Flowsearch knows it.</p>`, html.EscapeString(host), html.EscapeString(host))
+	if front != "" {
+		fmt.Fprintf(&b, `<p><b>In its own words:</b> %s</p>`, html.EscapeString(clip(front, 300)))
+	} else if own != "" {
+		fmt.Fprintf(&b, `<p><b>From one of its pages:</b> %s</p>`, html.EscapeString(clip(own, 300)))
+	}
+	b.WriteString(`<div class=sp-top><div>`)
 	if shotAt != "" {
-		fmt.Fprintf(&b, `<img src="/shot/%s.jxl" alt="Screenshot of %s" onerror="this.remove()"><p style="color:var(--dim);font-size:13px;margin:6px 2px 0">Screenshot taken %s</p>`, url.PathEscape(host), html.EscapeString(host), shotAt)
+		// JPEG XL for browsers that can show it; the WebP is for the rest and for Google, whose image search cannot read JPEG XL
+		fmt.Fprintf(&b, `<picture><source type="image/jxl" srcset="/shot/%s.jxl"><img src="/shot/%s.webp" alt="Screenshot of the front page of %s" onerror="this.remove()"></picture><p style="color:var(--dim);font-size:13px;margin:6px 2px 0">Screenshot taken %s</p>`, url.PathEscape(host), url.PathEscape(host), html.EscapeString(host), shotAt)
 	} else {
 		b.WriteString(`<div class=ft-box>There is no screenshot of this website yet. A screenshot is taken when one of its pages shows up in a search.</div>`)
 	}
 	fmt.Fprintf(&b, `<p style="margin:12px 0 0"><button class=btn type=button id=rt data-h="%s">⟳ Take a new screenshot</button> <span id=rtm style="color:var(--dim);font-size:14px"></span></p>`, html.EscapeString(host))
-	b.WriteString(`<script>(function(){const bt=document.getElementById('rt'),m=document.getElementById('rtm'),h=bt.dataset.h;
-function pic(){let im=document.querySelector('.sp-top img');if(!im){im=document.createElement('img');bt.closest('div').prepend(im)}im.src='/shot/'+encodeURIComponent(h)+'.jxl?t='+Date.now();const n=bt.closest('div').querySelector('.ft-box');if(n)n.remove()}
+	b.WriteString(shotJS + `<script>(function(){const bt=document.getElementById('rt'),m=document.getElementById('rtm'),h=bt.dataset.h;
+function pic(){let im=document.querySelector('.sp-top img');if(!im){im=document.createElement('img');bt.closest('div').prepend(im)}const so=document.querySelector('.sp-top picture source');if(so)so.srcset='/shot/'+encodeURIComponent(h)+'.jxl?t='+Date.now();im.src='/shot/'+encodeURIComponent(h)+'.webp?t='+Date.now();const n=bt.closest('div').querySelector('.ft-box');if(n)n.remove()}
 function poll(n){fetch('/api/retake?site='+encodeURIComponent(h)).then(r=>r.json()).then(d=>{
   if(d.state==='done'){m.textContent='Done: the new screenshot is shown.';bt.disabled=false;pic()}
   else if(d.state==='failed'){m.textContent=d.message;bt.disabled=false}
@@ -272,31 +299,44 @@ bt.onclick=()=>{bt.disabled=true;m.textContent='Asking for a new screenshot …'
 	b.WriteString(`</div><div>`)
 	fmt.Fprintf(&b, `<div class=sp-stat><div><b>%s</b><small>pages in the index</small></div><div><b>%s</b><small>screenshot</small></div></div>`, commas(pages), map[bool]string{true: "yes", false: "no"}[shotAt != ""])
 	fmt.Fprintf(&b, `<div class=sp-links><a class=go href="/search?q=site:%s">🔎 Search this site</a><a href="https://%s" target=_blank rel="noopener noreferrer">↗ Open it</a><a href="https://web.archive.org/web/*/%s" target=_blank rel="noopener noreferrer">🕰 Old versions</a><a href="/compare?a=%s">⇆ Compare</a></div></div></div>`, url.QueryEscape(host), html.EscapeString(host), html.EscapeString(host), url.QueryEscape(host))
-	ids, _ := ix.HostDocPage(host, 0, 12)
-	if len(ids) > 0 {
-		b.WriteString(`<h2>Some of its pages</h2><ul class=sp-pages>`)
-		n := 0
-		for _, id := range ids {
-			d, ok := ix.Doc(id)
-			if !ok {
-				continue
-			}
-			rec := load(d)
-			if rec.URL == "" || adultPage(d.Host, rec.Title, rec.Description) {
-				continue
+	b.WriteString(trackBlock(host)) // the privacy score of the site and what was found (trackrate.go)
+	if len(listed) > 0 {
+		fmt.Fprintf(&b, `<h2>Pages on %s</h2><ul class=sp-pages>`, html.EscapeString(host))
+		for i, rec := range listed {
+			if i >= 12 {
+				break
 			}
 			t := rec.Title
 			if strings.TrimSpace(t) == "" {
 				t = rec.URL
 			}
-			fmt.Fprintf(&b, `<li><a href="%s" rel="noopener noreferrer">%s</a><small>%s</small></li>`, html.EscapeString(rec.URL), html.EscapeString(clip(t, 90)), html.EscapeString(clip(rec.URL, 100)))
-			n++
+			about := ""
+			if desc := strings.Join(strings.Fields(rec.Description), " "); desc != "" {
+				// not <small>, which stays on one line: on a phone the sentence has to wrap
+				about = `<span style="display:block;color:var(--dim);font-size:14px;overflow-wrap:anywhere">` + html.EscapeString(clip(desc, 160)) + `</span>`
+			}
+			fmt.Fprintf(&b, `<li><a href="%s" rel="noopener noreferrer">%s</a>%s<small>%s</small></li>`, html.EscapeString(rec.URL), html.EscapeString(clip(t, 90)), about, html.EscapeString(clip(rec.URL, 100)))
 		}
 		b.WriteString(`</ul>`)
-		if n == 0 {
-			b.WriteString(`<p class=lead>Nothing to show yet.</p>`)
-		}
+	}
+	// what search engines and link previews show: its own title, description, address and picture
+	desc := fmt.Sprintf("%s: %s pages known, with a screenshot, a privacy score and links.", host, commas(pages))
+	if shotAt == "" {
+		desc = fmt.Sprintf("%s: %s pages known, with a privacy score and links.", host, commas(pages))
+	}
+	if about := cmp.Or(front, own); about != "" {
+		desc = clip(host+": "+about, 155)
+	}
+	out := featPage(host+": screenshot, privacy score and pages", b.String())
+	out = strings.ReplaceAll(out, html.EscapeString(defaultDescription), html.EscapeString(desc))
+	head := `<link rel=canonical href="https://flowsearch.org/site/` + url.PathEscape(host) + `">`
+	if len(listed) == 0 {
+		head += `<meta name=robots content=noindex>` // nothing worth showing in a search engine yet
+	}
+	if shotAt != "" {
+		out = strings.ReplaceAll(out, "https://flowsearch.org/og.png", "https://flowsearch.org/shot/"+url.PathEscape(host)+".webp")
+		out = strings.Replace(out, "<meta property=og:image:width content=1200><meta property=og:image:height content=630>", "", 1)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, featPage(host, b.String()))
+	fmt.Fprint(w, strings.Replace(out, "</head>", head+"</head>", 1))
 }

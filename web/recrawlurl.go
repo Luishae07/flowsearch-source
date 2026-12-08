@@ -1,6 +1,6 @@
 package main
 
-// "Request one page": the owner types an address of their own site and a GitHub Actions run (crawl-url.yml) fetches
+// "Request one page": the owner types an address of their own site and a job on Scrapy Cloud (scrapycrawl.go) fetches
 // just that page and sends it to the index again. No limit on how often.
 
 import (
@@ -37,6 +37,7 @@ func wmRecrawlURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u.Fragment = ""
-	go ghCmd("workflow", "run", "crawl-url.yml", "--repo", flowRepo, "-f", "url="+u.String()).Run()
-	back(site, "Requested "+u.String()+": a GitHub Actions run is fetching it. It shows up in a minute or two.")
+	pageURL := u.String()
+	go scrapyRun(url.Values{"page": {pageURL}})
+	back(site, "Requested "+u.String()+": it is queued on Scrapy Cloud and fetched when the running crawl ends, within about half an hour.")
 }

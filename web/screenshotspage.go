@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,7 +80,7 @@ func shotList() []shotEntry {
 	}
 	clean := out[:0:0]
 	for _, e := range out {
-		if !adultHost(hostOf(e.Host)) {
+		if !adultHost(hostOf(e.Host)) && !holdsIP(e.Host) { // addresses with an IP in them are not shown
 			clean = append(clean, e)
 		}
 	}
@@ -86,6 +88,18 @@ func shotList() []shotEntry {
 	sort.Slice(out, func(i, j int) bool { return out[i].At.After(out[j].At) })
 	shotListData, shotListAt = out, time.Now()
 	return out
+}
+
+var ipInText = regexp.MustCompile(`(?:\d{1,3}[.-]){3}\d{1,3}|\[[0-9a-fA-F:]{3,}\]`)
+
+// holdsIP: the address of a page has an IP address in it, as its host, in its name (1-2-3-4.example) or further along.
+func holdsIP(address string) bool {
+	for _, found := range ipInText.FindAllString(address, -1) {
+		if _, err := netip.ParseAddr(strings.Trim(strings.ReplaceAll(found, "-", "."), "[]")); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // shotWindows are the "taken within..." filters of the screenshots page.

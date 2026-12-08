@@ -184,7 +184,7 @@ func robotsView(site, test, csrf string) string {
 	sc := loadScan(site)
 	if sc == nil {
 		return `<h1>robots.txt</h1><p class=lead>The file at <code>` + html.EscapeString(site) + `/robots.txt</code>, read the way the Flowsearch crawler (MySearchBot) reads it.</p>
-<div class=panel><h2>No scan yet</h2><p>GitHub Actions downloads the file and reads the sitemaps in it, usually within a minute. Then this tab shows the result.</p>` + scanButton(site, csrf, "robots") + `</div>`
+<div class=panel><h2>No scan yet</h2><p>Scrapy Cloud downloads the file and reads the sitemaps in it when the running job ends, within about half an hour. Then this tab shows the result.</p>` + scanButton(site, csrf, "robots") + `</div>`
 	}
 	body := sc.RobotsBody
 	found := sc.Robots == "found"
@@ -201,7 +201,7 @@ func robotsView(site, test, csrf string) string {
 	if t, err := time.Parse(time.RFC3339, sc.Scanned); err == nil {
 		when = t.UTC().Format("2006-01-02 15:04 UTC") + " (" + ago(time.Since(t)) + ")"
 	}
-	scanNote := `<div class=panel><div class=smhead><p style="margin:0">Downloaded by GitHub Actions: ` + html.EscapeString(when) + `.</p>` + scanButton(site, csrf, "robots") + `</div></div>`
+	scanNote := `<div class=panel><div class=smhead><p style="margin:0">Downloaded by Scrapy Cloud: ` + html.EscapeString(when) + `.</p>` + scanButton(site, csrf, "robots") + `</div></div>`
 	f := parseRB(body)
 	verdict, cls := "Everything may be crawled", "ok"
 	all, by, _ := f.check("/")
@@ -218,14 +218,14 @@ func robotsView(site, test, csrf string) string {
 	if f.named && cls == "ok" && len(f.rules) > 0 {
 		verdict += " (rules for MySearchBot)"
 	}
-	var sm strings.Builder // from the last GitHub Actions scan (Sitemaps tab), not read by this server
+	var sm strings.Builder // from the last scan (Sitemaps tab), not read by this server
 	if sc := loadScan(site); sc != nil && sc.FoundBy == "robots" {
 		for _, in := range sc.Sitemaps {
 			sm.WriteString(`<tr><td>` + link(in.Addr) + `</td></tr>`)
 		}
 	}
 	if sm.Len() == 0 {
-		sm.WriteString(`<tr><td>Nothing to show yet. Open the <a href="/webmaster?view=sitemaps&site=` + url.QueryEscape(site) + `">Sitemaps tab</a> and press Scan now: GitHub Actions reads the file and lists its sitemaps there.</td></tr>`)
+		sm.WriteString(`<tr><td>Nothing to show yet. Open the <a href="/webmaster?view=sitemaps&site=` + url.QueryEscape(site) + `">Sitemaps tab</a> and press Scan now: Scrapy Cloud reads the file and lists its sitemaps there.</td></tr>`)
 	}
 	res := ""
 	if test != "" {

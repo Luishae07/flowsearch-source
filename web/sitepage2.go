@@ -1,0 +1,189 @@
+package main
+
+// /site/<host>: a big picture with the site's own words, numbers, a search inside the site, a new screenshot with a
+// progress bar, the privacy rating, its pages as cards, and websites that look alike. (The older sitePage in
+// features.go is not used any more.)
+
+import (
+	"cmp"
+	"fmt"
+	"html"
+	"net/http"
+	"net/url"
+	"sort"
+	"strings"
+)
+
+const siteCSS = `<style>
+.s2-hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:center;margin:0 0 18px}
+.s2-shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:18px;border:1px solid var(--line);background:var(--card)}
+.s2-name{display:flex;align-items:center;gap:12px}.s2-name img{width:34px;height:34px;border-radius:9px}.s2-name h1{margin:0;overflow-wrap:anywhere}
+.s2-own{color:var(--dim);line-height:1.6;overflow-wrap:anywhere}
+.s2-btns{display:flex;gap:8px;flex-wrap:wrap}.s2-btns a,.s2-btns button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:99px;padding:10px 17px;font:inherit;font-size:14.5px;text-decoration:none;cursor:pointer}.s2-btns a:first-child{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
+.s2-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 18px}.s2-facts div{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px 16px}.s2-facts b{display:block;font-size:24px;font-variant-numeric:tabular-nums}.s2-facts small{color:var(--dim)}
+.s2-find{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px}.s2-find input{flex:1;min-width:200px;height:46px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:16px;padding:0 20px}.s2-find button{height:46px;padding:0 22px;border:0;border-radius:99px;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:700;cursor:pointer}
+.s2-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:0 0 24px}.s2-cards a{display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);color:inherit;text-decoration:none}.s2-cards a:hover{border-color:var(--acc)}.s2-cards img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top}.s2-cards div{padding:11px 14px}.s2-cards b{display:block;overflow-wrap:anywhere;line-height:1.35}.s2-cards span{display:block;color:var(--dim);font-size:13.5px;margin-top:5px;overflow-wrap:anywhere}.s2-cards small{display:block;color:var(--dim);font-size:12px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:800px){.s2-hero{grid-template-columns:1fr;gap:12px}.s2-facts{grid-template-columns:1fr 1fr}.s2-cards{grid-template-columns:1fr}.s2-find button{width:100%}}
+</style>`
+
+const siteJS = shotJS + `<script>(function(){const bt=document.getElementById('rt'),h=bt.dataset.h,old=bt.textContent;let t0=0;
+const secs=()=>Math.round((Date.now()-t0)/1000);
+const end=m=>{bt.style.background='';bt.textContent=m;bt.disabled=false;setTimeout(()=>{bt.textContent=old},10000)};
+const bar=(m,p)=>{bt.textContent=m;bt.style.background='linear-gradient(90deg,var(--acc) '+p+'%,var(--card) '+p+'%)'};
+const done=()=>{const box=document.querySelector('.s2-shot');box.textContent='';const i=new Image();i.src='/shot/'+encodeURIComponent(h)+'.jxl?t='+Date.now();i.onerror=()=>{i.onerror=null;i.src='/shot/'+encodeURIComponent(h)+'.webp?t='+Date.now()};box.append(i);end('✅ Done in '+secs()+' s')};
+const poll=()=>fetch('/api/retake?site='+encodeURIComponent(h)+'&t='+Date.now()).then(r=>r.json()).then(d=>{if(d.state==='done')done();else if(d.state==='failed')end('🚫 '+d.message.slice(0,90));else if(secs()<300){bar('📸 Taking the picture… '+secs()+' s',Math.min(95,8+secs()*4));setTimeout(poll,1000)}else end('No news. Reload later.')}).catch(()=>end('Lost contact. Reload later.'));
+bt.onclick=()=>{bt.disabled=true;t0=Date.now();bar('⏳ In line…',5);fetch('/api/retake?site='+encodeURIComponent(h),{method:'POST'}).then(r=>r.json()).then(d=>{if(d.state==='done')done();else if(d.state==='running')poll();else end('🚫 '+d.message.slice(0,90))}).catch(()=>end('Could not ask.'))};
+const f=document.querySelector('.s2-find');f.onsubmit=()=>{const q=f.querySelector('input');q.value='site:'+h+' '+q.value.replace('site:'+h,'').trim()}})();</script>`
+
+// sitesAlike: websites whose front-page picture looks most like this one's, from the numbers kept for "search by looks".
+func sitesAlike(host string) []string {
+	names := sitesRanked(host)
+	return names[:min(len(names), 6)]
+}
+
+// sitesRanked: every website with such numbers, the most alike first.
+func sitesRanked(host string) []string {
+	all := shotVectors()
+	var mine []float32
+	for _, s := range all {
+		if strings.TrimPrefix(hostOf(s.U), "www.") == host {
+			mine = s.V
+			break
+		}
+	}
+	if mine == nil {
+		return nil
+	}
+	best := map[string]float32{}
+	for _, s := range all {
+		other := strings.TrimPrefix(hostOf(s.U), "www.")
+		if other == host || len(s.V) != len(mine) || !hostArgRe.MatchString(other) || adultHost(other) || adultText(s.Cap) || optHostIs(other) {
+			continue
+		}
+		var dot, size float32
+		for i, x := range s.V {
+			dot += x * mine[i]
+			size += x * x
+		}
+		if size > 0 {
+			if score := dot * dot / size; dot > 0 && score > best[other] {
+				best[other] = score
+			}
+		}
+	}
+	names := make([]string, 0, len(best))
+	for n := range best {
+		names = append(names, n)
+	}
+	sort.Slice(names, func(i, j int) bool { return best[names[i]] > best[names[j]] })
+	return names
+}
+
+func sitePage2(w http.ResponseWriter, r *http.Request) {
+	host := strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/site/"), "www."))
+	if !hostArgRe.MatchString(host) {
+		http.Redirect(w, r, "/more", http.StatusFound)
+		return
+	}
+	pages := ix.HostPagesAny(host)
+	if pages == 0 {
+		_, pages = ix.HostsWithSuffix(host)
+	}
+	shotAt := ""
+	for _, e := range siteShots() {
+		if e.Host == host {
+			shotAt = shotAgo(e.At)
+			break
+		}
+	}
+	ids, _ := ix.HostDocPage(host, 0, 24)
+	var listed []record
+	own, front := "", ""
+	for _, id := range ids {
+		d, ok := ix.Doc(id)
+		if !ok {
+			continue
+		}
+		rec := load(d)
+		if rec.URL == "" || adultPage(d.Host, rec.Title, rec.Description) || isPageRemoved(rec.URL, rec.Title) {
+			continue
+		}
+		listed = append(listed, rec)
+		desc := strings.Join(strings.Fields(rec.Description), " ")
+		if u, err := url.Parse(rec.URL); err == nil && strings.Trim(u.Path, "/") == "" && u.RawQuery == "" && len(desc) > 30 {
+			front = desc
+		} else if own == "" && len(desc) > 60 {
+			own = desc
+		}
+	}
+	h, p := html.EscapeString(host), url.PathEscape(host)
+	var b strings.Builder
+	b.WriteString(siteCSS + `<div class=s2-hero><div class=s2-shot>`)
+	if shotAt != "" { // JPEG XL for browsers that can show it, WebP for the rest and for Google
+		fmt.Fprintf(&b, `<picture><source type="image/jxl" srcset="/shot/%s.jxl"><img src="/shot/%s.webp" alt="Screenshot of the front page of %s"></picture>`, p, p, h)
+	} else {
+		b.WriteString(`<div class=ft-box>There is no screenshot of this website yet.</div>`)
+	}
+	fmt.Fprintf(&b, `</div><div><div class=s2-name><img src="/flowcdn/fav/%s.jxl" alt="" onerror="this.remove()"><h1>%s</h1></div>`, p, h)
+	if about := cmp.Or(front, own); about != "" {
+		fmt.Fprintf(&b, `<p class=s2-own>%s</p>`, html.EscapeString(clip(about, 300)))
+	}
+	fmt.Fprintf(&b, `<div class=s2-btns><a href="https://%s" target=_blank rel="noopener noreferrer">↗ Open it</a><button type=button id=rt data-h="%s">⟳ New screenshot</button><a href="https://web.archive.org/web/*/%s" target=_blank rel="noopener noreferrer">🕰 Old versions</a><a href="/compare?a=%s">⇆ Compare</a></div></div></div>`, h, h, h, url.QueryEscape(host))
+	rating := "–"
+	trLoad()
+	if site := trackSite(host); site != "" {
+		if rated := trGet(site); rated != nil {
+			rating = fmt.Sprintf("%v/10", trOut10(rated.Score))
+			if rated.EU != nil { // both views side by side, neither replaces the other
+				rating = fmt.Sprintf("🇺🇸 %d · 🇪🇺 %d", trOut10(rated.Score), trOut10(rated.EU.Score))
+			}
+		}
+	}
+	fmt.Fprintf(&b, `<div class=s2-facts><div><b>%s</b><small>pages in the index</small></div><div><b>%s</b><small><a href="#privacy">privacy score</a></small></div><div><b>%s</b><small>screenshot taken</small></div></div>`, commas(pages), rating, cmp.Or(shotAt, "not yet"))
+	fmt.Fprintf(&b, `<form class=s2-find method=get action=/search><input name=q required placeholder="Search inside %s" aria-label="Search inside this website"><button>Search</button></form>`, h)
+	if len(listed) > 0 {
+		fmt.Fprintf(&b, `<h2>Pages on %s</h2><div class=s2-cards>`, h)
+		for i, rec := range listed {
+			if i >= 12 {
+				break
+			}
+			title := cmp.Or(strings.TrimSpace(rec.Title), rec.URL)
+			pic := ""
+			if key := pageShotKey(rec.URL); pageShotFile(key) != "" {
+				pic = `<img src="/pshot/` + key + `.jxl" alt="" loading=lazy onerror="this.remove()">`
+			}
+			about := ""
+			if desc := strings.Join(strings.Fields(rec.Description), " "); desc != "" {
+				about = `<span>` + html.EscapeString(clip(desc, 140)) + `</span>`
+			}
+			fmt.Fprintf(&b, `<a href="%s" rel="noopener noreferrer">%s<div><b>%s</b>%s<small>%s</small></div></a>`, html.EscapeString(rec.URL), pic, html.EscapeString(clip(title, 90)), about, html.EscapeString(clip(rec.URL, 100)))
+		}
+		b.WriteString(`</div>`)
+	}
+	b.WriteString(trackBlock(host))
+	if alike := sitesAlike(host); len(alike) > 0 {
+		b.WriteString(`<h2>Websites that look alike</h2><div class=s2-cards>`)
+		for _, other := range alike {
+			fmt.Fprintf(&b, `<a href="/site/%s"><img src="/shot/%s.jxl" alt="" loading=lazy onerror="this.remove()"><div><b>%s</b></div></a>`, url.PathEscape(other), url.PathEscape(other), html.EscapeString(other))
+		}
+		b.WriteString(`</div>`)
+	}
+	b.WriteString(siteJS)
+	// what search engines and link previews show: its own title, description, address and picture
+	desc := fmt.Sprintf("%s: %s pages known, with a privacy score and links.", host, commas(pages))
+	if about := cmp.Or(front, own); about != "" {
+		desc = clip(host+": "+about, 155)
+	}
+	out := featPage(host+": screenshot, privacy score and pages", b.String())
+	out = strings.ReplaceAll(out, html.EscapeString(defaultDescription), html.EscapeString(desc))
+	head := `<link rel=canonical href="https://flowsearch.org/site/` + p + `">`
+	if len(listed) == 0 {
+		head += `<meta name=robots content=noindex>`
+	}
+	if shotAt != "" {
+		out = strings.ReplaceAll(out, "https://flowsearch.org/og.png", "https://flowsearch.org/shot/"+p+".webp")
+		out = strings.Replace(out, "<meta property=og:image:width content=1200><meta property=og:image:height content=630>", "", 1)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprint(w, strings.Replace(out, "</head>", head+"</head>", 1))
+}

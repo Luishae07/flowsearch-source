@@ -23,6 +23,10 @@ var (
 )
 
 func apiAIWarm(w http.ResponseWriter, r *http.Request) {
+	if !aiEnabled() { // the AI switch is off (aiswitch.go)
+		http.Error(w, "AI is switched off", 503)
+		return
+	}
 	if r.Method != http.MethodPost || !warmAuth(r) {
 		http.Error(w, "no", 403)
 		return

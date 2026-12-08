@@ -138,6 +138,16 @@ func discourseRun(hosts []string, per, nbrowsers int, seen map[string]bool, mu *
 					}
 				}
 				n := 0
+				// -remote: after knownEnough pages in a row on which the ingest has every topic, the forum is left for this run. One
+				// day a week each forum is read as far as before, so that older topics which were never reached are found too. The
+				// day is picked from the forum's name, so a seventh of the forums has it each day (all on Sunday meant 2.4 million
+				// questions to the ingest in one day).
+				const knownEnough = 10
+				sum := 0
+				for _, c := range []byte(host) {
+					sum = (sum*31 + int(c)) % 1000003
+				}
+				knownPages, fullPass := 0, int(time.Now().UTC().Weekday()) == sum%7
 				// per <= 0: no limit, the forum is read until its topics run out (or the time limits are reached)
 				for page := 0; page < 100000 && (per <= 0 || n < per) && !timeUp() && !hostOver(hostStart); page++ {
 					var list struct {
@@ -167,6 +177,11 @@ func discourseRun(hosts []string, per, nbrowsers int, seen map[string]bool, mu *
 							us = append(us, fmt.Sprintf("https://%s/t/%s/%d", host, t.Slug, t.ID))
 						}
 						unk = remoteUnknown(us)
+						if len(unk) > 0 {
+							knownPages = 0
+						} else if knownPages++; knownPages >= knownEnough && !fullPass {
+							break
+						}
 					}
 					for _, t := range list.TopicList.Topics {
 						if (per > 0 && n >= per) || timeUp() || hostOver(hostStart) {

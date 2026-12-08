@@ -16,6 +16,7 @@ package main
 
 import (
 	"bufio"
+	"log"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -49,6 +50,7 @@ var (
 	wmapiMu     sync.Mutex
 	wmapiKeys   []*wmapiKey
 	wmapiLoaded bool
+	wmapiLocked bool // the key file exists but could not be decrypted
 )
 
 func wmapiLoad() { // call with wmapiMu held
@@ -56,12 +58,17 @@ func wmapiLoad() { // call with wmapiMu held
 		return
 	}
 	wmapiLoaded = true
-	f, err := os.Open(wmapiKeysPath)
+	raw, err := os.ReadFile(wmapiKeysPath)
 	if err != nil {
 		return
 	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
+	plain, err := akOpen(raw)
+	if err != nil { // the file could not be decrypted: keep no keys in memory and never save over it
+		log.Printf("api keys: %v", err)
+		wmapiLocked = true
+		return
+	}
+	sc := bufio.NewScanner(strings.NewReader(string(plain)))
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
 	for sc.Scan() {
 		var k wmapiKey
@@ -78,11 +85,35 @@ func wmapiSave() { // call with wmapiMu held
 		b.Write(line)
 		b.WriteByte('\n')
 	}
+	if wmapiLocked { // the file could not be read: it is not overwritten
+		return
+	}
+	sealed, err := akSeal([]byte(b.String()))
+	if err != nil {
+		log.Printf("api keys: %v", err)
+		return
+	}
 	tmp := wmapiKeysPath + ".tmp"
-	if os.WriteFile(tmp, []byte(b.String()), 0o600) == nil {
+	if os.WriteFile(tmp, sealed, 0o600) == nil {
 		os.Rename(tmp, wmapiKeysPath)
 	}
 }
+
+// wmapiMigrate encrypts a key file that is still plain: the plain file is first copied to the secrets folder (delete the copy when all works).
+func wmapiMigrate() {
+	wmapiMu.Lock()
+	defer wmapiMu.Unlock()
+	raw, err := os.ReadFile(wmapiKeysPath)
+	if err != nil || strings.HasPrefix(string(raw), akMagic) {
+		return
+	}
+	wmapiLoad()
+	os.WriteFile(fsSecrets+"/apikeys.jsonl.plain-backup", raw, 0o600)
+	wmapiSave()
+	log.Printf("api keys: the key file is now encrypted (%d keys); the plain copy is in the secrets folder", len(wmapiKeys))
+}
+
+func init() { go wmapiMigrate() }
 
 func wmapiHash(key string) string {
 	h := sha256.Sum256([]byte(key))

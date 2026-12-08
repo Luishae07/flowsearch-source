@@ -597,7 +597,7 @@ func iaOther(q, low string) string {
 		for i := range out {
 			out[i] = set[randInt(0, len(set)-1)]
 		}
-		return iaCard("Password", string(out), fmt.Sprintf("%d characters, made on this server and not stored · reload the page for another one", n))
+		return iaCard("Password", string(out), fmt.Sprintf("%d characters, made in your browser, sent nowhere and not stored · press Enter again for another one", n))
 	}
 	if m := untilRe.FindStringSubmatch(low); m != nil {
 		now := time.Now()

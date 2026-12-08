@@ -1,14 +1,16 @@
 package main
 
-// The Sitemaps tab shows what a GitHub Actions run found: the sitemaps listed in the site's robots.txt and what is
-// inside each one. The run (.github/workflows/sitemap-scan.yml) saves its answer to sitemap-scans/<site>.json in the
-// Flowsearch repository; this file reads that and draws it.
+// The Sitemaps tab shows what a scan found: the sitemaps listed in the site's robots.txt and what is inside each one.
+// The scan is a job on Scrapy Cloud (the spider "scan"); it reports to POST /api/scanjob, the answer is kept in the
+// data folder (sitemap-scans/<site>.json), and this file draws it.
 
 import (
 	"encoding/json"
 	"html"
+	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,37 +44,50 @@ type scanFile struct {
 }
 
 var (
-	scanMu    sync.Mutex
-	scanCache = map[string]struct {
-		at time.Time
-		f  *scanFile
-	}{}
+	scanMu   sync.Mutex
 	scanLast = map[string]time.Time{}
+	scanDir  = fsData + "/sitemap-scans/"
 )
 
 func loadScan(site string) *scanFile {
-	scanMu.Lock()
-	if c, ok := scanCache[site]; ok && time.Since(c.at) < 15*time.Second {
-		scanMu.Unlock()
-		return c.f
+	if s, ok := normalizeSite(site); !ok || s != site || strings.ContainsAny(site, "/\\") {
+		return nil
 	}
-	scanMu.Unlock()
-	out, err := ghCmd("api", "repos/"+flowRepo+"/contents/sitemap-scans/"+site+".json", "-H", "Accept: application/vnd.github.raw").Output()
-	var f *scanFile
-	if err == nil {
-		f = &scanFile{}
-		if json.Unmarshal(out, f) != nil {
-			f = nil
-		}
+	b, err := os.ReadFile(scanDir + site + ".json")
+	f := &scanFile{}
+	if err != nil || json.Unmarshal(b, f) != nil {
+		return nil
 	}
-	scanMu.Lock()
-	scanCache[site] = struct {
-		at time.Time
-		f  *scanFile
-	}{time.Now(), f}
-	scanMu.Unlock()
 	return f
 }
+
+// apiScanJob takes the report of a scan (only with the ingest password).
+func apiScanJob(w http.ResponseWriter, r *http.Request) {
+	token, err := os.ReadFile(fsSecrets + "/mysearch_token")
+	if err != nil || r.Method != http.MethodPost || !sameToken(r.Header.Get("Authorization"), strings.TrimSpace(string(token))) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+	var f scanFile
+	if err != nil || json.Unmarshal(b, &f) != nil {
+		http.Error(w, "bad report", http.StatusBadRequest)
+		return
+	}
+	site, ok := normalizeSite(f.Site)
+	if !ok || site != f.Site || strings.ContainsAny(site, "/\\") {
+		http.Error(w, "bad site", http.StatusBadRequest)
+		return
+	}
+	os.MkdirAll(scanDir, 0o755)
+	if os.WriteFile(scanDir+site+".new", b, 0o644) != nil || os.Rename(scanDir+site+".new", scanDir+site+".json") != nil {
+		http.Error(w, "not saved", http.StatusInternalServerError)
+		return
+	}
+	apiOut(w, r, 200, map[string]any{"ok": true})
+}
+
+func init() { http.HandleFunc("/api/scanjob", apiScanJob) }
 
 func ago(d time.Duration) string {
 	switch {
@@ -106,13 +121,13 @@ func robotsSitemapsPanel(site, csrf string) string {
 	}
 	f := loadScan(site)
 	if f == nil {
-		return head(`No scan yet. Press <b>Scan now</b>: GitHub Actions reads the file and the sitemaps in it, usually within a minute.`) + `</div>`
+		return head(`No scan yet. Press <b>Scan now</b>: Scrapy Cloud reads the file and the sitemaps in it when the running job ends, within about half an hour.`) + `</div>`
 	}
 	when := f.Scanned
 	if t, err := time.Parse(time.RFC3339, f.Scanned); err == nil {
 		when = t.UTC().Format("2006-01-02 15:04 UTC") + " (" + ago(time.Since(t)) + ")"
 	}
-	sub := `Scanned ` + html.EscapeString(when) + ` by GitHub Actions. robots.txt: ` + html.EscapeString(f.Robots) + `.`
+	sub := `Scanned ` + html.EscapeString(when) + ` on Scrapy Cloud. robots.txt: ` + html.EscapeString(f.Robots) + `.`
 	var b strings.Builder
 	b.WriteString(head(sub))
 	switch {
@@ -167,7 +182,7 @@ func robotsSitemapsPanel(site, csrf string) string {
 	return b.String()
 }
 
-// wmSitemapScan starts the GitHub Actions run that reads the site's sitemaps.
+// wmSitemapScan queues the job that reads the site's robots.txt and sitemaps.
 func wmSitemapScan(w http.ResponseWriter, r *http.Request) {
 	tab := "sitemaps"
 	if r.FormValue("view") == "robots" {
@@ -199,6 +214,6 @@ func wmSitemapScan(w http.ResponseWriter, r *http.Request) {
 	}
 	scanLast[site] = time.Now()
 	scanMu.Unlock()
-	go ghCmd("workflow", "run", "sitemap-scan.yml", "--repo", flowRepo, "-f", "site="+site).Run()
-	back("Scanning " + site + ": a GitHub Actions run is starting. Reload this tab in about a minute.")
+	go scrapyRun(url.Values{"spider": {"scan"}, "site": {site}, "report": {"https://flowsearch.org/api/scanjob"}})
+	back("Scanning " + site + ": it is queued on Scrapy Cloud. Reload this tab in about half an hour.")
 }

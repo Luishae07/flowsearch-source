@@ -41,7 +41,7 @@ const (
 	pqClicksPerMn = 10
 )
 
-func init() { go priceWorker() }
+// The price worker needs a browser: it is not started while there is none (bubridge.go).
 
 func pqPosition(u string) int {
 	for i, x := range pqLine {
@@ -182,11 +182,20 @@ func priceWorker() {
 			br.close()
 			br = nil
 		}
+		if err != nil || !currencyOK(u, res.Price) { // the browser could not read it, or the price is in the wrong currency: try a plain request to the page
+			if r2, e2 := readPlain(u); e2 == nil && currencyOK(u, r2.Price) {
+				res, err = r2, nil
+			} else if err == nil {
+				err = &priceErr{"the price was in the wrong currency: " + res.Price}
+			} else {
+				log.Printf("price update of %s: the plain request failed too: %v", u, e2)
+			}
+		}
 		pqMu.Lock()
 		j := pqJobs[u]
 		j.Finished = time.Now()
 		if err != nil {
-			j.State, j.Err = "error", "could not read the page"
+			j.State, j.Err = "error", "Amazon did not show this product to the price reader; try again in a few minutes"
 			log.Printf("price update of %s failed: %v", u, err)
 		} else {
 			j.State, j.Price, j.Rating, j.Reviews = "done", res.Price, res.Rating, res.Reviews
@@ -263,6 +272,9 @@ func newPriceBrowser() (*priceBrowser, error) {
 	buSetup(c)
 	for _, ck := range [][2]string{{"i18n-prefs", "EUR"}, {"lc-acbde", "de_DE"}} { // amazon.de in euros
 		c.call("Network.setCookie", map[string]any{"name": ck[0], "value": ck[1], "domain": ".amazon.de", "path": "/", "secure": true})
+	}
+	for _, ck := range [][2]string{{"i18n-prefs", "USD"}, {"lc-main", "en_US"}} { // amazon.com in dollars (the server is in Germany: Amazon would show euros)
+		c.call("Network.setCookie", map[string]any{"name": ck[0], "value": ck[1], "domain": ".amazon.com", "path": "/", "secure": true})
 	}
 	return &priceBrowser{id, c, loaded}, nil
 }

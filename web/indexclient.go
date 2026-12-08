@@ -121,21 +121,24 @@ func (c *indexClient) RecentList() []sgindex.Recent {
 }
 
 func (c *indexClient) Search(q string) (groups [][]string, hits []sgindex.Hit, total int) {
-	var r struct {
-		Groups [][]string    `json:"groups"`
-		Hits   []sgindex.Hit `json:"hits"`
-		Total  int           `json:"total"`
-	}
-	if err := c.get("/search", url.Values{"q": {q}}, &r); err != nil {
-		log.Printf("index service: search failed: %v", err)
-		return nil, nil, 0
-	}
-	ids := make([]uint32, len(r.Hits))
-	for i, h := range r.Hits {
+	groups, hits, total = searchCached(q, func() ([][]string, []sgindex.Hit, int, bool) {
+		var r struct {
+			Groups [][]string    `json:"groups"`
+			Hits   []sgindex.Hit `json:"hits"`
+			Total  int           `json:"total"`
+		}
+		if err := c.get("/search", url.Values{"q": {q}}, &r); err != nil {
+			log.Printf("index service: search failed: %v", err)
+			return nil, nil, 0, false
+		}
+		return r.Groups, r.Hits, r.Total, true
+	})
+	ids := make([]uint32, len(hits))
+	for i, h := range hits {
 		ids[i] = h.ID
 	}
 	c.prefetch(ids) // the web server goes through every hit: all of them are fetched at once, so the search is not 300 small requests in a row
-	return r.Groups, r.Hits, r.Total
+	return groups, hits, total
 }
 
 // fetchDoc asks the index service for one page's entry
@@ -220,10 +223,31 @@ func (c *indexClient) Suggest(prefix string, limit int) []string {
 	return r
 }
 
+// SpellFix: the index service tries every spelling one edit away, which is slow for a word it does not know. The answers are kept (a typo is
+// searched again and again), and a word that is being worked out is not asked twice: the second caller waits for the first one's answer.
+type spellEnt struct {
+	once sync.Once
+	res  string
+}
+
+var (
+	spellMu sync.Mutex
+	spellM  = map[string]*spellEnt{}
+)
+
 func (c *indexClient) SpellFix(word string) string {
-	var r string
-	c.get("/spellfix", url.Values{"word": {word}}, &r)
-	return r
+	spellMu.Lock()
+	if len(spellM) > 20000 {
+		spellM = map[string]*spellEnt{}
+	}
+	e := spellM[word]
+	if e == nil {
+		e = &spellEnt{}
+		spellM[word] = e
+	}
+	spellMu.Unlock()
+	e.once.Do(func() { c.get("/spellfix", url.Values{"word": {word}}, &e.res) })
+	return e.res
 }
 
 func (c *indexClient) HostsWithSuffix(domain string) (hosts, pages int) {

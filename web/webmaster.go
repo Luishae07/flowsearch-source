@@ -4,7 +4,6 @@ package main
 // crawler, the service sgcrawl-sites), and, after proving ownership, remove it from the results or restore it.
 
 import (
-	"bytes"
 	"bufio"
 	"crypto/hmac"
 	"crypto/rand"
@@ -99,7 +98,17 @@ var (
 // sites like shortypower.org are genuinely English but too data-dense in tables/numbers to pass the heuristic).
 func loadSubmittedHosts() {
 	m := map[string]bool{}
-	for _, p := range []string{submittedPath, submittedDePath} {
+	// the combined files and every account's own file: a site that was just submitted is in the latter only
+	paths := []string{submittedPath, submittedDePath}
+	for _, dir := range []string{submittedUsersDir, submittedUsersDeDir} {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			if !e.IsDir() {
+				paths = append(paths, dir+e.Name())
+			}
+		}
+	}
+	for _, p := range paths {
 		f, err := os.Open(p)
 		if err != nil {
 			continue
@@ -265,13 +274,29 @@ func pushRepoFile(localPath, repoPath string) error {
 
 // siteWorkflowFile is a safe GitHub Actions filename for one submitted site's own workflow.
 // Dots in a hostname are fine in a filename, so the site name is used as-is.
+// There is ONE workflow for everything the webmaster tools start (a whole site, or one page): crawl-submitted.yml, which takes the site,
+// the language or a single page address as inputs. (Before, every submitted site had a workflow file of its own.)
+const sharedWorkflowFile = "crawl-submitted.yml"
+
 func siteWorkflowFile(site string) string {
-	return "crawl-site-" + site + ".yml"
+	return sharedWorkflowFile
 }
 
-const siteWorkflowTemplate = `name: Flowsearch crawl - %s
+const siteWorkflowTemplate = `name: Flowsearch crawl (submitted by the webmaster tools)
+run-name: crawl ${{ inputs.url || inputs.site }}
 on:
   workflow_dispatch:
+    inputs:
+      site:
+        description: Website to crawl (its seed file is crawler/sites/<site>.txt)
+        required: false
+      lang:
+        description: Language filter (any, en or de)
+        required: false
+        default: any
+      url:
+        description: One page to crawl instead of a whole site
+        required: false
 
 jobs:
   crawl:
@@ -289,43 +314,40 @@ jobs:
         working-directory: crawler
         env:
           MYSEARCH_TOKEN: ${{ secrets.MYSEARCH_TOKEN }}
+          SITE: ${{ inputs.site }}
+          LANG_FILTER: ${{ inputs.lang }}
+          PAGE_URL: ${{ inputs.url }}
         run: |
           URL=$(cat ../tunnel-url.txt)
           echo "$MYSEARCH_TOKEN" > token.txt
-          ./sgcrawl-bin -lang %s -seeds sites/%s.txt \
-            -ingest "$URL/api/ingest" -token-file token.txt \
-            -workers 500 -hours 1 -maxpages 5000
+          if [ -n "$PAGE_URL" ]; then
+            ./sgcrawl-bin -lang any -url "$PAGE_URL" -ingest "$URL/api/ingest" -token-file token.txt
+          else
+            ./sgcrawl-bin -lang "${LANG_FILTER:-any}" -seeds "sites/$SITE.txt" \
+              -ingest "$URL/api/ingest" -token-file token.txt \
+              -workers 500 -hours 1 -maxpages 5000
+          fi
 `
 
 // ensureSiteWorkflow writes (or overwrites) this one site's own workflow file in the repo. Called every
 // time the site is submitted/recrawled/gets a sitemap, so the workflow always exists before we run it.
+var sharedWfOnce sync.Once
+var sharedWfErr error
+
 func ensureSiteWorkflow(site, lang string) error {
-	yaml := fmt.Sprintf(siteWorkflowTemplate, site, lang, site)
-	tmp := "/tmp/flowsite-" + site + ".yml"
-	if err := os.WriteFile(tmp, []byte(yaml), 0o644); err != nil {
-		return err
-	}
-	return pushRepoFile(tmp, ".github/workflows/"+siteWorkflowFile(site))
+	sharedWfOnce.Do(func() { // the one shared workflow is written once per run of the web server, so the repo always has the current version
+		tmp := "/tmp/flow-crawl-submitted.yml"
+		if sharedWfErr = os.WriteFile(tmp, []byte(siteWorkflowTemplate), 0o644); sharedWfErr == nil {
+			sharedWfErr = pushRepoFile(tmp, ".github/workflows/"+sharedWorkflowFile)
+		}
+	})
+	return sharedWfErr
 }
 
-// triggerSiteCrawl pushes a one-line seed file for just this site to the repo, makes sure the site's own
-// workflow file exists, and runs it - a separate GitHub Actions workflow per site, not per account,
-// not a shared one, instead of the old local crawler. line is the seed file's content: usually just the
-// site's URL, or "site<TAB>sitemap-address" when a sitemap was sent.
+// triggerSiteCrawl queues a crawl of just this site on Scrapy Cloud (scrapycrawl.go). line is usually just the
+// site's name or address, or "site<TAB>sitemap-address" when a sitemap was sent.
 func triggerSiteCrawl(site, lang, line string) {
-	go func() {
-		tmp := "/tmp/flowsiteseed-" + site + ".txt"
-		if err := os.WriteFile(tmp, []byte(line+"\n"), 0o644); err != nil {
-			return
-		}
-		if err := pushRepoFile(tmp, "crawler/sites/"+site+".txt"); err != nil {
-			return
-		}
-		if err := ensureSiteWorkflow(site, lang); err != nil {
-			return
-		}
-		ghCmd("workflow", "run", siteWorkflowFile(site), "--repo", flowRepo).Run()
-	}()
+	go scrapyRun(url.Values{"only": {line}, "lang": {lang}})
 }
 
 // takeScreenshot asks Cloudflare Browser Run (a real headless Chrome) for a screenshot of the site and
@@ -336,6 +358,10 @@ var shotLast = map[string]time.Time{}
 func shotPath(site string) string { return fsShots + "/" + site + ".jxl" }
 
 func takeScreenshot(site string) error {
+	if out, why := shotOptedOut("https://" + site + "/"); out { // the site asks not to be photographed: nothing is taken, and what is held goes
+		shotDeleteHost(site)
+		return fmt.Errorf("%w: %s", errShotOptOut, why)
+	}
 	img, err := buShot(site)
 	if err != nil {
 		return err
@@ -348,14 +374,12 @@ func takeScreenshot(site string) error {
 		}
 		img, saved = copyImg, true
 	}
-	var out, errb bytes.Buffer
-	enc := exec.Command("cjxl", "-", "-", "-q", "90", "-e", "7") // PNG from the browser in, JPEG XL out
-	enc.Stdin, enc.Stdout, enc.Stderr = bytes.NewReader(img), &out, &errb
-	if err := enc.Run(); err != nil || out.Len() == 0 {
-		return fmt.Errorf("JPEG XL encoding failed: %v %s", err, strings.TrimSpace(errb.String()))
+	out, err := shotEncode(img) // a small preview (at most 720 pixels wide), not a copy of the page
+	if err != nil {
+		return err
 	}
 	os.MkdirAll(fsShots + "", 0o755)
-	if err := os.WriteFile(shotPath(site), out.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(shotPath(site), out, 0o644); err != nil {
 		return err
 	}
 	markSavedCopy(fsShots + "/"+site+".wb", saved)
@@ -382,41 +406,6 @@ func wmShot(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/jxl")
 	w.Header().Set("Cache-Control", "no-cache")
 	io.Copy(w, f)
-}
-
-// wmScreenshot triggers a fresh screenshot of the current site.
-func wmScreenshot(w http.ResponseWriter, r *http.Request) {
-	back := func(m string) {
-		http.Redirect(w, r, "/webmaster?view=live&site="+url.QueryEscape(r.FormValue("site"))+"&msg="+url.QueryEscape(m), http.StatusSeeOther)
-	}
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/webmaster", http.StatusSeeOther)
-		return
-	}
-	user := currentUser(r)
-	if user == "" || !csrfOK(r, user) {
-		back("Please log in first.")
-		return
-	}
-	site, ok := normalizeSite(r.FormValue("site"))
-	if !ok || !hasSite(user, site) {
-		back("Add the site first.")
-		return
-	}
-	shotMu.Lock()
-	busy := !shotLast[user].IsZero()
-	shotLast[user] = time.Now()
-	shotMu.Unlock()
-	if busy {
-		back("Your last screenshot is still being taken - wait for it to finish.")
-		return
-	}
-	defer func() { shotMu.Lock(); delete(shotLast, user); shotMu.Unlock() }()
-	if err := takeScreenshot(site); err != nil {
-		back("The screenshot of " + site + " did not work (" + err.Error() + ").")
-		return
-	}
-	back("Fresh screenshot of " + site + ".")
 }
 
 // wmLiveWS is a tiny own WebSocket (reuses wsFrame from main.go), one per open "Live" tab: every 500ms it
@@ -560,7 +549,7 @@ func distinctPages(site string) []uint32 {
 			continue
 		}
 		rec := load(d)
-		if rec.URL == "" { // an erased page
+		if rec.URL == "" || isPageRemoved(rec.URL, rec.Title) { // an erased page, an Impressum page, or one removed on request: not listed and not counted
 			continue
 		}
 		u, err := url.Parse(strings.ReplaceAll(rec.URL, "&amp;", "&"))
@@ -865,6 +854,7 @@ func wmHome(w http.ResponseWriter, r *http.Request) {
 <h1 id=gh>Log in</h1><p class=sub>to use Webmaster tools</p>`+msg+`
 <form class=stack method=post action=/webmaster/login id=f-login><input type=text name=user placeholder="username" autocomplete=username aria-label=Username><input type=password name=password placeholder="password" autocomplete=current-password aria-label=Password><div class=switch><a data-t=signup>Create account</a><button>Log in</button></div></form>
 <form class=stack method=post action=/webmaster/signup id=f-signup hidden><input type=text name=user placeholder="choose a username" autocomplete=username aria-label="New username"><input type=password name=password placeholder="password" autocomplete=new-password aria-label=Password><input type=password name=password2 placeholder="the same password again" autocomplete=new-password aria-label="Password again"><p style="margin:0;color:var(--dim);font-size:14px">A name, and a password of at least 8 characters. No email address needed.</p><div class=switch><a data-t=login>Log in instead</a><button>Create account</button></div></form>
+<p style="margin:16px 0 0;font-size:14px"><a href="/webmaster/remove">Remove a page that shows personal information</a> (no account needed)</p>
 </div></div>
 <script>document.querySelectorAll('.gsigncard [data-t]').forEach(a=>a.onclick=()=>{var s=a.dataset.t==='signup';document.getElementById('f-login').hidden=s;document.getElementById('f-signup').hidden=!s;document.getElementById('gh').textContent=s?document.getElementById('gh').dataset.s||'Create account':document.getElementById('gh').dataset.l||'Log in'});document.getElementById('gh').dataset.s='Create account';document.getElementById('gh').dataset.l='Log in';(function(){var m=decodeURIComponent(location.search);if(/choose|3 to 24|8 char|different|Could not make/i.test(m)){var t=document.querySelector('[data-t=signup]');if(t)t.click()}})()</script>`))
 		return
@@ -881,7 +871,7 @@ func wmHome(w http.ResponseWriter, r *http.Request) {
 	if cur == "" {
 		view = "add"
 	}
-	if view != "pages" && view != "removals" && view != "add" && view != "sitemaps" && view != "robots" && view != "live" && view != "browse" && view != "notifications" && view != "cost" && view != "api" {
+	if view != "pages" && view != "removals" && view != "add" && view != "sitemaps" && view != "robots" && view != "live" && view != "notifications" && view != "cost" && view != "api" {
 		view = "overview"
 	}
 	var opts strings.Builder
@@ -937,7 +927,7 @@ Disallow: /</pre></div>`)
 				continue
 			}
 			rec := load(d)
-			if rec.URL == "" { // an erased page
+			if rec.URL == "" || isPageRemoved(rec.URL, rec.Title) { // an erased page, an Impressum page, or one removed on request
 				continue
 			}
 			rows.WriteString(fmt.Sprintf(`<tr><td><a href="%s" target=_blank rel="noopener noreferrer">%s</a><small>%s</small></td></tr>`, html.EscapeString(rec.URL), html.EscapeString(firstNonEmpty(rec.Title, rec.URL)), html.EscapeString(rec.URL)))
@@ -968,23 +958,12 @@ Disallow: /</pre></div>`)
 <form method=post action=/webmaster/recrawl-url style="display:flex;gap:8px;flex:1;min-width:260px"><input type=hidden name=csrf value="` + csrf + `"><input type=hidden name=site value="` + html.EscapeString(cur) + `"><input name=url placeholder="https://` + html.EscapeString(cur) + `/page" required style="flex:1"><button>Request this page</button></form>
 </div>
 ` + pager + `<div class=panel><table class=gt><tr><th>Page</th></tr>` + rows.String() + `</table></div>` + pager)
-	case "cost":
-		main.WriteString(wmCostHTML(r, cur))
 	case "api":
 		main.WriteString(wmapiTab(r, user, csrf))
 	case "live":
 		main.WriteString(fmt.Sprintf(`<h1>Live indexing</h1><p class=lead>%s is indexing right now. This updates every 500ms over its own WebSocket.</p>
 <div class=panel><div class=kpi><small>Pages indexed</small><b id=wmlive>%s</b></div></div>
 <div class=panel>
-<h2>What the crawler sees</h2>
-<p class=lead style="margin-bottom:10px">A real screenshot, taken by an actual Chrome browser - not a mockup.</p>
-<div class=browserframe>
-  <div class=browserbar><span class=dot></span><span class=dot></span><span class=dot></span><span class=addr>%s</span></div>
-  <img class=browserimg src="%s" onerror="this.closest('.panel').querySelector('.browsererr').hidden=false;this.hidden=true" alt="screenshot of %s">
-  <p class=browsererr hidden>No screenshot yet - take one below.</p>
-</div>
-<form method=post action=/webmaster/screenshot style="margin-top:10px;display:inline-block"><input type=hidden name=csrf value="`+csrf+`"><input type=hidden name=site value="`+html.EscapeString(cur)+`"><button>Take screenshot now</button></form>
-<form method=post action=/webmaster/ai-explore style="margin-top:10px;margin-left:10px;display:inline-block"><input type=hidden name=csrf value="`+csrf+`"><input type=hidden name=site value="`+html.EscapeString(cur)+`"><button>&#129302; Let AI explore this site</button></form>
 <button type=button id=elevatorBtn style="margin-top:10px;margin-left:10px">&#127925; Elevator music</button>
 <audio id=elevatorAudio src="/static/elevator.mp3" loop preload=none></audio>
 <p style="margin-top:8px;font-size:12px;color:var(--dim)">"Local Forecast - Elevator" by Kevin MacLeod (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target=_blank rel=noopener>CC BY 3.0</a></p>
@@ -1016,11 +995,9 @@ Disallow: /</pre></div>`)
   }
   connect();
 })();
-</script>`, html.EscapeString(cur), commas(pages), html.EscapeString(cur), screenshotURL(cur), html.EscapeString(cur), cur))
+</script>`, html.EscapeString(cur), commas(pages), cur))
 	case "notifications":
 		main.WriteString(wmNotificationsView(user))
-	case "browse":
-		main.WriteString(wmStreamView(cur))
 	case "robots":
 		main.WriteString(robotsView(cur, strings.TrimSpace(r.URL.Query().Get("test")), csrf))
 	case "sitemaps":
@@ -1074,7 +1051,7 @@ Disallow: /</pre></div>`)
 	if n := unreadCount(user); n > 0 {
 		notifLabel = fmt.Sprintf("Notifications (%d)", n)
 	}
-	navHTML := nav("overview", "Overview") + nav("pages", "Pages") + nav("cost", "Cost") + nav("api", "API") + nav("live", "Live") + nav("browse", "Try website") + nav("sitemaps", "Sitemaps") + nav("robots", "robots.txt") + nav("notifications", notifLabel) + nav("removals", "Removals")
+	navHTML := nav("overview", "Overview") + nav("pages", "Pages") + nav("api", "API") + nav("live", "Live") + nav("sitemaps", "Sitemaps") + nav("robots", "robots.txt") + nav("notifications", notifLabel) + nav("removals", "Removals") + `<a href="/webmaster/link">Make better link</a><a href="/webmaster/wrapped">Wrapped 🎁</a>`
 	if r.Header.Get("X-Partial") == "1" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		b, _ := json.Marshal(map[string]string{
@@ -1086,7 +1063,7 @@ Disallow: /</pre></div>`)
 		w.Write(b)
 		return
 	}
-	fmt.Fprint(w, wmPageHTML("Webmaster tools", fmt.Sprintf(`<div class=gtop><span id=gselect>%s</span><a class="btn alt" href="/webmaster?view=add">Add a site</a><span class=sp></span><span class=me><span class=av>%s</span>%s</span><form method=post action=/webmaster/logout><button class=alt>Log out</button></form></div>%s
+	fmt.Fprint(w, wmPageHTML("Webmaster tools", fmt.Sprintf(`<div class=gtop><span id=gselect>%s</span><a class="btn alt" href="/webmaster?view=add">Add a site</a><a class="btn alt" href="/webmaster/remove">Remove personal info</a><span class=sp></span><span class=me><span class=av>%s</span>%s</span><form method=post action=/webmaster/logout><button class=alt>Log out</button></form></div>%s
 <div class=gbody><nav class=gside id=gnav>%s</nav><section id=gsection>%s</section></div>`,
 		selectHTML, html.EscapeString(initial), html.EscapeString(user), msg, navHTML, main.String())))
 }
@@ -1138,9 +1115,10 @@ func wmSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	appendLine(sp, site)
-	lang := "any" // webmaster-submitted sites: no language filter
+	loadSubmittedHosts() // its pages are shown without the language filter from now on
+	lang := "any"        // webmaster-submitted sites: no language filter
 	triggerSiteCrawl(site, lang, site)
-	back("Thank you. " + site + " is queued: a GitHub Actions crawl run is starting for it now, and the pages show up in search as they are found. Check progress with “Check your site”.")
+	back("Thank you. " + site + " is queued: its crawl starts on Scrapy Cloud when the running one ends, within about half an hour, and the pages show up in search as they are sent. Check progress with “Check your site”.")
 }
 
 func wmCheck(w http.ResponseWriter, r *http.Request) {
@@ -1214,7 +1192,8 @@ func wmOwner(w http.ResponseWriter, r *http.Request) {
 				appendLine(blockedPath, site)
 			}
 			loadBlocked()
-			msg = `<div class=msg>Done. ` + html.EscapeString(site) + ` no longer appears in Flowsearch results.</div>`
+			go shotDeleteHost(site) // its screenshots go too
+			msg = `<div class=msg>Done. ` + html.EscapeString(site) + ` no longer appears in Flowsearch results, and its screenshots are deleted.</div>`
 		default:
 			recordSite(user, site, true)
 			wmMu.Lock()
@@ -1264,15 +1243,13 @@ func registerWebmaster() {
 	http.HandleFunc("/webmaster/sitemap-scan", wmSitemapScan)
 	http.HandleFunc("/webmaster/recrawl-url", wmRecrawlURL)
 	http.HandleFunc("/webmaster/ws", wmLiveWS)
-	http.HandleFunc("/webmaster/screenshot", wmScreenshot)
 	http.HandleFunc("/webmaster/shot", wmShot)
-	http.HandleFunc("/webmaster/browse/ws", wmBrowseWS)
 	http.HandleFunc("/static/elevator.mp3", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, fsHome + "/web/static/elevator.mp3")
 	})
 }
 
-// wmRecrawl triggers a fresh GitHub Actions run for this one site's own workflow.
+// wmRecrawl queues a fresh crawl of this one site on Scrapy Cloud.
 func wmRecrawl(w http.ResponseWriter, r *http.Request) {
 	back := func(m string) {
 		http.Redirect(w, r, "/webmaster?site="+url.QueryEscape(r.FormValue("site"))+"&msg="+url.QueryEscape(m), http.StatusSeeOther)
@@ -1292,12 +1269,12 @@ func wmRecrawl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lang := "any" // webmaster-submitted sites: no language filter by default
-	note := site + " will be recrawled: a GitHub Actions run is starting now."
+	note := site + " will be recrawled: queued on Scrapy Cloud, it starts within about half an hour."
 	if r.FormValue("lang") == "de" {
 		// only when the webmaster explicitly asks for it with the German button - never automatic,
 		// even if they happen to be looking at the German side of webmaster tools.
 		lang = "de"
-		note = site + " will be recrawled for German pages only: a GitHub Actions run is starting now."
+		note = site + " will be recrawled for German pages only: queued on Scrapy Cloud, it starts within about half an hour."
 	}
 	triggerSiteCrawl(site, lang, site)
 	back(note)
@@ -1512,6 +1489,11 @@ func wmSignup(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func wmLogout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: "wm", Value: "", Path: "/webmaster", MaxAge: -1, HttpOnly: true})
+	http.Redirect(w, r, "/webmaster", http.StatusSeeOther)
+}
+
 func wmLogin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Redirect(w, r, "/webmaster", http.StatusSeeOther)
@@ -1523,11 +1505,6 @@ func wmLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setSession(w, r, name)
-	http.Redirect(w, r, "/webmaster", http.StatusSeeOther)
-}
-
-func wmLogout(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: "wm", Value: "", Path: "/webmaster", MaxAge: -1, HttpOnly: true})
 	http.Redirect(w, r, "/webmaster", http.StatusSeeOther)
 }
 
@@ -1594,70 +1571,7 @@ func wmSitemap(w http.ResponseWriter, r *http.Request) {
 	appendLine(sitemapsPath, string(row))
 	lang := "any" // webmaster-submitted sites: no language filter
 	triggerSiteCrawl(site, lang, line)
-	back("Sitemap received. A GitHub Actions run is starting now: it reads the sitemap and crawls the pages in it.")
+	back("Sitemap received. The crawl is queued on Scrapy Cloud: within about half an hour it reads the sitemap and the pages in it.")
 }
 
 
-// wmStreamView is the "Try website" tab: a real Chrome on Cloudflare Browser Run, streamed as video over a WebSocket.
-func wmStreamView(site string) string {
-	return fmt.Sprintf(`<h1>Try website</h1><p class=lead>Opens %s in a real Chrome browser and streams it to you live, like a video. Click, scroll and type like in a normal browser. A session ends after 5 minutes, or 90 seconds without a click or key.</p>
-<div class=panel>
-<div class=row style="margin-bottom:10px">
-  <button type=button id=sbBack class=alt>&#8592;</button><button type=button id=sbReload class=alt>&#8635;</button>
-  <input type=text id=sbUrl value="https://%s" style="flex:1" aria-label="Address">
-  <button type=button id=sbGo>Go</button>
-  <a class=btn href="/webmaster?view=browse&site=%s">New session</a>
-</div>
-<div class=browserframe>
-  <div class=browserbar><span class=dot></span><span class=dot></span><span class=dot></span><span class=addr id=sbBar>%s</span></div>
-  <div style="position:relative"><canvas id=sbCv width=1280 height=720 tabindex=0 style="display:block;width:100%%;height:auto;background:#111;outline:none;cursor:default"></canvas>
-  <div id=sbMsg style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;text-align:center;padding:20px;pointer-events:none">Connecting...</div></div>
-</div>
-<p style="margin-top:8px;font-size:12px;color:var(--dim)">Click the video to focus it, then type. Only %s and its subdomains can be opened.</p>
-</div>
-<style>.browserframe{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#1b1b1b}
-.browserbar{background:#2d2d2d;padding:8px 12px;display:flex;align-items:center;gap:6px}
-.browserbar .dot{width:10px;height:10px;border-radius:50%%;background:#555;display:inline-block}
-.browserbar .addr{margin-left:10px;background:#1b1b1b;color:#ccc;border-radius:6px;padding:4px 10px;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>
-<script>
-(function(){
-  var cv=document.getElementById('sbCv'), cx=cv.getContext('2d'), msg=document.getElementById('sbMsg');
-  var url=document.getElementById('sbUrl'), bar=document.getElementById('sbBar');
-  var ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/webmaster/browse/ws?site='+encodeURIComponent(%q)); ws.binaryType='blob';
-  var next=null, busy=false;
-  function paint(){
-    if(busy||!next) return; busy=true; var b=next; next=null;
-    createImageBitmap(b).then(function(bm){ cx.drawImage(bm,0,0,cv.width,cv.height); bm.close&&bm.close(); msg.style.display='none'; }).catch(function(){}).then(function(){ busy=false; paint(); });
-  }
-  ws.onmessage=function(e){
-    if(typeof e.data==='string'){
-      var m=JSON.parse(e.data);
-      if(m.t==='url'){ url.value=m.url; bar.textContent=m.url; }
-      else if(m.t==='status'){ msg.textContent=m.m; msg.style.display=m.m?'flex':'none'; }
-      else if(m.t==='end'){ msg.textContent='Session ended. Press New session.'; msg.style.display='flex'; }
-    } else { next=e.data; paint(); }
-  };
-  ws.onclose=function(){ if(msg.style.display==='none'){ msg.textContent='Disconnected. Press New session.'; msg.style.display='flex'; } };
-  function send(o){ if(ws.readyState===1) ws.send(JSON.stringify(o)); }
-  function frac(e){ var r=cv.getBoundingClientRect(); return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)), y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}; }
-  var lastMove=0;
-  cv.addEventListener('mousemove',function(e){ var t=Date.now(); if(t-lastMove<40) return; lastMove=t; var p=frac(e); send({t:'move',x:p.x,y:p.y}); });
-  cv.addEventListener('mousedown',function(e){ cv.focus(); var p=frac(e); send({t:'down',x:p.x,y:p.y}); e.preventDefault(); });
-  window.addEventListener('mouseup',function(e){ if(!down) return; });
-  var down=false; cv.addEventListener('mousedown',function(){down=true}); window.addEventListener('mouseup',function(e){ if(down){ down=false; var p=frac(e); send({t:'up',x:p.x,y:p.y}); } });
-  cv.addEventListener('wheel',function(e){ e.preventDefault(); var p=frac(e); send({t:'wheel',x:p.x,y:p.y,dy:e.deltaY}); },{passive:false});
-  cv.addEventListener('paste',function(e){ e.preventDefault(); var t=(e.clipboardData||window.clipboardData).getData('text'); if(t) send({t:'text',k:t}); });
-  cv.addEventListener('keydown',function(e){
-    if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='a'||e.key==='A')){ e.preventDefault(); send({t:'selectall'}); return; }
-    if(e.ctrlKey||e.metaKey||e.altKey) return;
-    e.preventDefault();
-    var named=['Enter','Backspace','Tab','Escape','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'];
-    if(e.key.length===1||named.indexOf(e.key)>=0) send({t:'key',k:e.key});
-  });
-  document.getElementById('sbGo').onclick=function(){ send({t:'nav',url:url.value}); };
-  url.addEventListener('keydown',function(e){ if(e.key==='Enter') send({t:'nav',url:url.value}); });
-  document.getElementById('sbBack').onclick=function(){ send({t:'back'}); };
-  document.getElementById('sbReload').onclick=function(){ send({t:'reload'}); };
-})();
-</script>`, html.EscapeString(site), html.EscapeString(site), url.QueryEscape(site), html.EscapeString(site), html.EscapeString(site), site)
-}

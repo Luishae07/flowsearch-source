@@ -1,102 +1,166 @@
 package main
 
-// The "Crawl" tab of /live: what the GitHub Actions crawl (the Rust crawler, workflow flowcrawl.yml in Luishae07/flowsearch) is doing.
-// The last runs come from GitHub's public API (no key; cached for a minute), the batch counter and the number of discovered sites
-// come from the files the seed-list bot and the dispatcher keep on this box.
+// The crawl card of /live: what the forum crawl on Scrapy Cloud (the spider "forum", /srv/uploads/flowcrawl/scrapycloud) is doing.
+// The last jobs come from Scrapy Cloud's API and their numbers from the job logs (both cached for a minute; the key stays on this
+// box and is never sent to visitors).
 
 import (
 	"bufio"
 	"encoding/json"
 	"net/http"
 	"os"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 type crRunInfo struct {
-	ID         int64  `json:"id"`
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	Started    string `json:"started"`
-	Updated    string `json:"updated"`
-	URL        string `json:"url"`
+	ID      string `json:"id"`
+	State   string `json:"state"`
+	Reason  string `json:"reason"`
+	Started string `json:"started"`
+	Updated string `json:"updated"`
+	Posts   int    `json:"posts"`  // posts sent to the ingest
+	Forums  int    `json:"forums"` // forums the job is done with
+
+	// for the Queue tab (queuelive.go): the forums done last, those with the most new topics, and all in the order done
+	latest, most, wall []crForumDone
 }
 
+type crForumDone struct {
+	Forum  string `json:"forum"`
+	Topics int    `json:"topics"`
+	At     int64  `json:"at"` // milliseconds
+}
+
+const crProject = "886541"
+
 var (
-	crMu   sync.Mutex
-	crAt   time.Time
-	crData []byte
+	crMu    sync.Mutex
+	crAt    time.Time
+	crData  []crRunInfo
+	crDone  = map[string]crRunInfo{} // finished jobs do not change any more: their logs are read once
+	crSent  = regexp.MustCompile(`sending (\d+) posts to the ingest`)
+	crLost  = regexp.MustCompile(`these (\d+) posts were not accepted`)
+	crForum = regexp.MustCompile(`"time":(\d+),.*\[forum\] \S+ ([a-z0-9.\-]+): (\d+) topics"`)
 )
 
-func crawlRunsFromGitHub() []crRunInfo {
-	req, _ := http.NewRequest("GET", "https://api.github.com/repos/Luishae07/flowsearch/actions/workflows/flowcrawl.yml/runs?per_page=5", nil)
-	req.Header.Set("User-Agent", "flowsearch-live")
-	req.Header.Set("Accept", "application/vnd.github+json")
-	if tk, err := os.ReadFile(fsSecrets + "/github_token.txt"); err == nil { // with the token GitHub allows 5000 calls an hour instead of 60
-		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(tk)))
+func crGet(url string) *http.Response {
+	key, err := os.ReadFile(fsSecrets + "/zyte_api_key")
+	if err != nil {
+		return nil
 	}
-	c := http.Client{Timeout: 10 * time.Second}
+	req, _ := http.NewRequest("GET", url, nil)
+	req.SetBasicAuth(strings.TrimSpace(string(key)), "")
+	req.Header.Set("User-Agent", "flowsearch-live")
+	c := http.Client{Timeout: 15 * time.Second}
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil
 	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil
+	}
+	return resp
+}
+
+// crCount reads a job's log and adds up the posts sent and the forums finished.
+func crCount(info *crRunInfo) bool {
+	resp := crGet("https://storage.zyte.com/logs/" + info.ID + "?count=100000")
+	if resp == nil {
+		return false
+	}
+	defer resp.Body.Close()
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 1<<16), 1<<20)
+	for sc.Scan() {
+		line := sc.Text()
+		if m := crSent.FindStringSubmatch(line); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			info.Posts += n
+		} else if m := crLost.FindStringSubmatch(line); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			info.Posts -= n
+		} else if m := crForum.FindStringSubmatch(line); m != nil {
+			info.Forums++
+			at, _ := strconv.ParseInt(m[1], 10, 64)
+			n, _ := strconv.Atoi(m[3])
+			f := crForumDone{Forum: m[2], Topics: n, At: at}
+			info.latest = append(info.latest, f)
+			if n > 0 {
+				info.most = append(info.most, f)
+			}
+		}
+	}
+	// newest first, eight of them; and the eight with the most new topics
+	info.wall = slices.Clone(info.latest)
+	slices.Reverse(info.latest)
+	info.latest = info.latest[:min(8, len(info.latest))]
+	slices.SortStableFunc(info.most, func(a, b crForumDone) int { return b.Topics - a.Topics })
+	info.most = info.most[:min(8, len(info.most))]
+	return sc.Err() == nil
+}
+
+func crawlRunsFromScrapy() []crRunInfo {
+	resp := crGet("https://app.zyte.com/api/jobs/list.json?project=" + crProject + "&spider=forum&count=48") // a day of jobs, for the totals of the Queue tab
+	if resp == nil {
+		return nil
+	}
 	defer resp.Body.Close()
 	var j struct {
-		Runs []struct {
-			ID           int64  `json:"id"`
-			Status       string `json:"status"`
-			Conclusion   string `json:"conclusion"`
-			RunStartedAt string `json:"run_started_at"`
-			UpdatedAt    string `json:"updated_at"`
-			HTMLURL      string `json:"html_url"`
-		} `json:"workflow_runs"`
+		Jobs []struct {
+			ID      string `json:"id"`
+			State   string `json:"state"`
+			Reason  string `json:"close_reason"`
+			Started string `json:"started_time"`
+			Updated string `json:"updated_time"`
+		} `json:"jobs"`
 	}
 	if json.NewDecoder(resp.Body).Decode(&j) != nil {
 		return nil
 	}
+	utc := func(t string) string { // the times are UTC, written without saying so
+		if t == "" {
+			return ""
+		}
+		return t + "Z"
+	}
 	out := []crRunInfo{}
-	for _, r := range j.Runs {
-		out = append(out, crRunInfo{r.ID, r.Status, r.Conclusion, r.RunStartedAt, r.UpdatedAt, r.HTMLURL})
+	for _, r := range j.Jobs {
+		info := crRunInfo{ID: r.ID, State: r.State, Reason: r.Reason, Started: utc(r.Started), Updated: utc(r.Updated)}
+		if old, ok := crDone[r.ID]; ok {
+			info = old
+		} else if r.State != "pending" && crCount(&info) && r.State == "finished" {
+			crDone[r.ID] = info
+		}
+		out = append(out, info)
 	}
 	return out
 }
 
-func countLines(path string) int {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0
+// crawlJobs: the newest forum jobs, newest first, asked for at most every 20 seconds (also after a failure).
+func crawlJobs() []crRunInfo {
+	crMu.Lock()
+	defer crMu.Unlock()
+	if time.Since(crAt) > 20*time.Second {
+		if runs := crawlRunsFromScrapy(); runs != nil {
+			crData = runs
+		}
+		crAt = time.Now()
 	}
-	defer f.Close()
-	n := 0
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 1<<16), 1<<20)
-	for sc.Scan() {
-		n++
-	}
-	return n
+	return crData
 }
 
 func apiCrawlRun(w http.ResponseWriter, r *http.Request) {
-	crMu.Lock()
-	defer crMu.Unlock()
-	if crData == nil || time.Since(crAt) > time.Minute {
-		var st struct {
-			Next  int `json:"next_batch"`
-			Fails int `json:"fails"`
-		}
-		if b, err := os.ReadFile(fsData + "/actions-crawl-state.json"); err == nil {
-			json.Unmarshal(b, &st)
-		}
-		disc := countLines(fsData + "/seeds-discovered.txt")
-		tranco := countLines(fsHome + "/seeds/seeds-tranco.txt")
-		out, _ := json.Marshal(map[string]any{
-			"runs": crawlRunsFromGitHub(), "next_batch": st.Next, "batch_size": 500, "discovered": disc, "tranco": tranco,
-			"seeds": tranco + disc, "fails": st.Fails,
-		})
-		crData, crAt = out, time.Now()
-	}
+	list, _ := os.ReadFile("/srv/uploads/flowcrawl/scrapycloud/flowspider/discourse.txt")
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Write(crData)
+	runs := crawlJobs()
+	json.NewEncoder(w).Encode(map[string]any{"runs": runs[:min(5, len(runs))], "forums": len(strings.Fields(string(list)))})
 }
+
+func init() { go crawlJobs() } // the logs of old jobs are read once, right after the start

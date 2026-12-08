@@ -80,6 +80,13 @@ const forumTabCSS = `<style>
 .fb-card h5{margin:0 0 7px;font-size:14.5px;line-height:1.35;font-weight:650;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .fb-card .fb-pills{gap:6px}.fb-card .fb-pill{padding:1px 9px;font-size:11.5px}
 .fb-none{color:var(--dim);padding:26px 8px;text-align:center;font-size:14px}
+.fb-map{margin:16px 0}
+.fb-mapbox{border-radius:14px;overflow:hidden;background:#05070f;line-height:0}
+.fb-mapbox canvas{width:100%;height:auto;display:block}
+.fb-maplist{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.fb-maplist span{padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--card) 70%,transparent);font-size:13px}
+.fb-maplist b{margin-left:6px}
+.fb-mapnote{display:block;color:var(--dim);font-size:12.5px;line-height:1.5}
 .fb-two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}@media(max-width:1000px){.fb-two{grid-template-columns:1fr}}
 .fb-cloud{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;line-height:1.15}.fb-cloud button{border:0;background:none;font:inherit;font-weight:700;cursor:pointer;padding:2px 0;transition:transform .15s}.fb-cloud button:hover{transform:scale(1.08);text-decoration:underline}
 .fb-sites{list-style:none;margin:0;padding:0;display:grid;gap:6px}.fb-sites li{position:relative;display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;overflow:hidden;font-size:13.5px}.fb-sites li i.bar{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--acc) 20%,transparent);transition:width .6s;z-index:0}.fb-sites li>*:not(.bar){position:relative;z-index:1}.fb-sites li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fb-sites li em{margin-left:auto;font-style:normal;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -88,9 +95,47 @@ const forumTabCSS = `<style>
 .fb-drawer h2{margin:0;font-size:25px;line-height:1.25;letter-spacing:-.015em;overflow-wrap:anywhere}.fb-drawer p{margin:0;color:var(--dim);font-size:15.5px;line-height:1.6;overflow-wrap:anywhere}
 .fb-x{align-self:flex-end;border:1px solid var(--line);background:none;color:var(--ink);width:38px;height:38px;border-radius:50%;font-size:18px;cursor:pointer}.fb-x:hover{border-color:var(--acc)}
 .fb-go{display:inline-block;background:var(--acc);color:var(--acc-ink);font-weight:800;text-decoration:none;padding:11px 20px;border-radius:99px;margin-right:8px}.fb-more{border:1px solid var(--line);background:none;color:var(--ink);border-radius:99px;padding:10px 18px;font:inherit;cursor:pointer}.fb-more:hover{border-color:var(--acc)}
+/* the clean look of the Atlas download page (mesh.flowsearch.org/app): flat cards, one blue, a narrow column, headings with a line under them.
+   It applies while the Forums tab is open. */
+body:has(#lxfo:not([hidden])){--bg:#f6f7f9;--ink:#111827;--dim:#5b6577;--card:#fff;--line:#e3e7ee;--acc:#2563eb;--acc-ink:#fff;--link:#2563eb;--glow:rgba(37,99,235,.2);background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){body:has(#lxfo:not([hidden])){--bg:#0b1020;--ink:#eef2f9;--dim:#9aa6bd;--card:#121a2d;--line:#222d47;--acc:#3b82f6;--link:#60a5fa}}
+body:has(#lxfo:not([hidden]))::before,body:has(#lxfo:not([hidden]))::after{display:none}
+.wrap:has(#lxfo:not([hidden])){max-width:952px}
+.fb{gap:14px}
+.fb-head{padding-top:34px}.fb-head h2{font-size:clamp(2rem,5.5vw,3.1rem);line-height:1.12;letter-spacing:-.02em;margin:0 0 10px}.fb-head p{margin:0;color:var(--dim);font-size:1.1rem;max-width:560px}
+.fb-h{padding-top:46px}.fb-h h2{font-size:1.5rem;letter-spacing:-.01em;margin:0 0 4px}.fb-h p{margin:0;color:var(--dim)}
+#lxfo .fb-t,#lxfo .fb-lane,#lxfo .fb-card,#lxfo .fb-ticker,#lxfo .fb-bar{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#lxfo .fb-t{padding:20px}#lxfo .fb-t::before{display:none}
+#lxfo .fb-bar{top:8px;padding:10px}
+#lxfo .fb-tlabel{background:var(--acc);color:#fff}#lxfo .fb-tlabel i{background:#fff}#lxfo .fb-tlabel.flash{background:#15803d}
+#lxfo .fb-a{grid-column:1/-1;order:1}#lxfo .fb-c{grid-column:span 7;order:2}#lxfo .fb-b{grid-column:span 5;order:3}#lxfo .fb-d{grid-column:1/-1;order:4;min-height:0}#lxfo .fb-e{grid-column:1/-1;order:5}
+@media(max-width:760px){#lxfo .fb-b,#lxfo .fb-c{grid-column:1/-1}}
+#lxfo .fb-num{background:none;color:var(--ink);-webkit-text-fill-color:currentColor;font-size:clamp(44px,8vw,72px)}
+#lxfo .fb-stats>div{background:var(--bg);border-color:var(--line);border-radius:12px;padding:12px 14px}
+#lxfo .fb-spark i{background:var(--acc)}
+#lxfo .fb-src div,#lxfo .fb-quote{background:var(--bg)}
+#lxfo .fb-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}#lxfo .fb-lanes.one{grid-template-columns:1fr}
+@media(max-width:700px){#lxfo .fb-lanes{grid-template-columns:repeat(2,88%)}#lxfo .fb-lanes.one{grid-template-columns:1fr}}
+#lxfo .fb-lane{border-top:3px solid var(--c)}#lxfo .fb-lh i{box-shadow:none}
+#lxfo .fb-card{background:var(--bg);border-radius:12px}#lxfo .fb-card:hover{transform:none;border-color:var(--acc);box-shadow:none}
+#lxfo .fb-two{grid-template-columns:1fr}
+#lxfo .fb-chip:hover{transform:none;border-color:var(--acc)}
+.fb-mapnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.fb-mapbox{position:relative;border-radius:12px;line-height:normal}#fbMap{width:100%;height:min(70vh,520px);background:#071022}
+@media(max-width:600px){#fbMap{height:380px}}
+.fb-ask{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:0 16px}.fb-ask .fb-go{border:0;font:inherit;font-weight:700;cursor:pointer;margin:0}.fb-ask small{color:#aab6d0}
+#fbMap{position:relative;z-index:0;color:#111827}.fb-pop b{display:block;font-size:14px}.fb-pop p{margin:4px 0 10px}.fb-pop .fb-chip{color:#111827;border-color:#d4dae5}
+.fb-name{padding:2px 8px;border-radius:6px;background:rgba(7,16,34,.8);color:#fff;font:600 12px/1.5 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.fb-ring{width:48px;height:48px;pointer-events:none}.fb-ring i{display:block;width:100%;height:100%;border-radius:50%;border:2.5px solid #ffd666;animation:fbgrow 1.6s ease-out forwards}
+@keyframes fbgrow{from{transform:scale(.15);opacity:1}to{transform:scale(1);opacity:0}}
+.fb-mapkey{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0;font-size:13px;color:var(--dim)}.fb-mapkey i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.fb-mapkey span:last-child{margin-left:auto}
+.fb-maplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.fb-country{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.fb-country:hover{border-color:var(--acc)}.fb-country i{position:absolute;left:0;bottom:0;height:3px;background:var(--acc)}.fb-country em{font-style:normal;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
 </style>`
 
 const forumTabBody = `<div class=fb>
+<header class=fb-head><h2>Forums</h2><p>Posts from forums all over the web, shown as they are saved.</p></header>
 <div class=fb-bar>
 <div class=fb-chips id=fbChips></div>
 <input id=fbFind type=search placeholder="Search the stream   ( press / )" autocomplete=off>
@@ -129,7 +174,16 @@ const forumTabBody = `<div class=fb>
 <div class=fb-tree id=fbTree></div>
 </section>
 </div>
+<section class="fb-t fb-map"><h4>Where the forums are <span style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500">the place of each forum server</span></h4>
+<div class=fb-mapnav id=fbMapNav></div>
+<div class=fb-mapbox><div id=fbMap data-esri="<!--ESRIKEY-->"><div class=fb-ask><button type=button class=fb-go id=fbMapShow>Show the globe</button><small>The satellite pictures are loaded from another server.</small></div></div></div>
+<div class=fb-mapkey><span><i style="background:#3b82f6"></i>forum server</span><span><i style="background:#fb923c"></i>behind a CDN</span><span id=fbMapCount></span></div>
+<div class=fb-maplist id=fbMapList></div>
+<small class=fb-mapnote>A blue dot is a forum server, at the place its IP address is registered; bigger means more posts. An orange dot is a server behind a CDN such as Cloudflare, so the dot shows the CDN, not the machine. A ring means a new post just arrived. Places come from Flowsearch's own location data (<a href="https://db-ip.com" target="_blank" rel="noopener">IP geolocation by DB-IP</a>). The map pictures are loaded from another server, and only after the map is asked for.</small>
+</section>
+<div class=fb-h><h2>Newest posts</h2><p>One list for each kind of forum. A click opens a post.</p></div>
 <div class=fb-lanes id=fbLanes></div>
+<div class=fb-h><h2>Communities</h2><p>The biggest communities and forum sites.</p></div>
 <div class=fb-two>
 <section class=fb-t><h4>Biggest communities <span style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500">click to search</span></h4><div class=fb-cloud id=fbCloud></div></section>
 <section class=fb-t><h4>Biggest forum sites</h4><ul class=fb-sites id=fbSites></ul></section>
@@ -266,11 +320,13 @@ function drawCrawl(d){
   const src=d.sources||{},gh=src.gh||{},c=d.crawl||{},box=$('fbCrawl');box.textContent='';
   const on=gh.status==='in_progress'||gh.status==='queued'||gh.status==='waiting';
   const st=mk('div','fb-state'+(on?' on':''));st.append(mk('span','fb-dot'),mk('b',null,on?'Crawling now':(gh.status==='completed'?'Waiting for the next run':'No run yet')));box.append(st);
-  let sub='GitHub did not answer';
-  if(on)sub='Run started '+ago(gh.started)+' ago. Lemmy, Discourse and programming forums are read at the same time, on GitHub Actions.';
-  else if(gh.status==='completed')sub='The last run '+(gh.conclusion==='success'?'finished':'ended ('+(gh.conclusion||'?')+')')+' '+ago(gh.updated)+' ago. The next one starts by itself.';
-  else if(gh.status==='none')sub='No crawl run on GitHub yet.';
-  const p=mk('p','fb-sub',sub+' ');if(gh.url){const a=mk('a',null,'See the run ↗');a.href=gh.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a)}box.append(p);
+  let sub='Scrapy Cloud did not answer.';
+  const got=fmt(gh.posts||0)+' posts from '+fmt(gh.forums||0)+' forums';
+  if(gh.status==='queued')sub='The next job is waiting to start on Scrapy Cloud.';
+  else if(on)sub='Job started '+ago(gh.started)+' ago. Discourse forums are read on Scrapy Cloud: '+got+' so far.';
+  else if(gh.status==='completed')sub='The last job '+(gh.conclusion==='success'?'finished':'ended ('+(gh.conclusion||'?')+')')+' '+ago(gh.updated)+' ago with '+got+'. The next one starts by itself.';
+  else if(gh.status==='none')sub='No crawl job yet.';
+  box.append(mk('p','fb-sub',sub));
   const list=mk('div','fb-src'),row=(name,on2,state)=>{const r=mk('div',on2?'on':null);r.append(mk('i'),mk('span',null,name),mk('em',null,state));list.append(r)};
   if(src.lemmy)row('Lemmy crawl on this server',true,'reading '+(c.site||'…'));
   if(src.discourse)row('Discourse crawl on this server',true,'running');
@@ -303,6 +359,109 @@ function drawChips(d){
   if(lang){const b=mk('button','fb-chip on');b.type='button';b.append(mk('span',null,lang+'  ✕'));b.onclick=()=>{lang='';if(last)draw(last)};box.append(b)}
 }
 
+// ---- the map: every forum post is put on the country of its server's domain ending; the world picture is NASA's Earth texture ----
+// [latitude, longitude, name] of the middle of each country. Endings that are used by sites everywhere (.io .ai .ml .tv .co .me .ly .fm .gg ...) are left out on purpose.
+const CC={de:[51,10,'Germany'],fr:[46.5,2.5,'France'],uk:[54,-2.5,'United Kingdom'],nl:[52.2,5.5,'Netherlands'],be:[50.6,4.6,'Belgium'],lu:[49.8,6.1,'Luxembourg'],ch:[46.8,8.2,'Switzerland'],at:[47.5,14.5,'Austria'],it:[42.8,12.5,'Italy'],es:[40,-3.7,'Spain'],pt:[39.6,-8,'Portugal'],ie:[53.2,-8,'Ireland'],se:[62,15,'Sweden'],no:[61,9,'Norway'],dk:[56,10,'Denmark'],fi:[64,26,'Finland'],is:[64.9,-18.5,'Iceland'],pl:[52,19,'Poland'],cz:[49.8,15.5,'Czechia'],sk:[48.7,19.5,'Slovakia'],hu:[47.2,19.5,'Hungary'],ro:[45.9,25,'Romania'],bg:[42.7,25.5,'Bulgaria'],gr:[39,22,'Greece'],hr:[45.1,15.2,'Croatia'],si:[46.1,14.8,'Slovenia'],rs:[44,21,'Serbia'],ua:[49,32,'Ukraine'],by:[53.7,28,'Belarus'],lt:[55.2,23.9,'Lithuania'],lv:[56.9,24.6,'Latvia'],ee:[58.6,25,'Estonia'],ru:[60,95,'Russia'],su:[60,95,'Russia'],tr:[39,35,'Turkey'],il:[31,35,'Israel'],ae:[24,54,'United Arab Emirates'],sa:[24,45,'Saudi Arabia'],ir:[32,53,'Iran'],eg:[26.8,30.8,'Egypt'],za:[-29,24,'South Africa'],ng:[9,8,'Nigeria'],ke:[0.2,38,'Kenya'],ma:[31.8,-7,'Morocco'],dz:[28,3,'Algeria'],tn:[34,9,'Tunisia'],et:[9,40,'Ethiopia'],gh:[7.9,-1,'Ghana'],in:[22,79,'India'],pk:[30,70,'Pakistan'],bd:[24,90,'Bangladesh'],lk:[7.8,80.7,'Sri Lanka'],np:[28.4,84,'Nepal'],cn:[35,103,'China'],hk:[22.3,114.2,'Hong Kong'],tw:[23.7,121,'Taiwan'],jp:[36,138,'Japan'],kr:[36.5,128,'South Korea'],th:[15.5,101,'Thailand'],vn:[16,107.8,'Vietnam'],my:[4.2,102,'Malaysia'],sg:[1.35,103.8,'Singapore'],id:[-2,118,'Indonesia'],ph:[12.8,122,'Philippines'],au:[-25,134,'Australia'],nz:[-41,174,'New Zealand'],ca:[56,-96,'Canada'],us:[39,-98,'United States'],mx:[23.6,-102.5,'Mexico'],br:[-10,-52,'Brazil'],ar:[-34,-64,'Argentina'],cl:[-33,-71,'Chile'],co:null,pe:[-9.2,-75,'Peru'],ve:[7,-66,'Venezuela'],uy:[-33,-56,'Uruguay'],cu:[21.5,-79.5,'Cuba'],cr:[10,-84,'Costa Rica'],eu:[50,10,'European Union'],kz:[48,67,'Kazakhstan'],uz:[41.4,64.6,'Uzbekistan'],ge:[42.3,43.4,'Georgia'],am:[40.1,45,'Armenia'],az:[40.4,47.6,'Azerbaijan'],cy:[35.1,33.4,'Cyprus'],mt:[35.9,14.4,'Malta'],al:[41.2,20,'Albania'],mk:[41.6,21.7,'North Macedonia'],ba:[44,17.8,'Bosnia and Herzegovina'],md:[47.2,28.5,'Moldova'],li:[47.2,9.55,'Liechtenstein'],iq:[33,44,'Iraq'],jo:[31,36.5,'Jordan'],lb:[33.9,35.9,'Lebanon'],qa:[25.3,51.2,'Qatar'],kw:[29.3,47.5,'Kuwait']};
+const mapSeen=new Set();let mapReady=false;
+function tldOf(h){const m=(h||'').toLowerCase().replace(/\.$/,'').split('.');return m[m.length-1]}
+// the globe is MapLibre (kept on this machine). Its satellite pictures are loaded only when the visitor asks for the globe
+// (remembered in this browser afterwards).
+let atlas=null; // {map, lib, names} once it runs
+const PLACES=[['World',1.2,25,10],['Europe',3.4,50,12],['North America',2.6,42,-97],['Asia',2.4,28,95]];
+function goTo(z,lat,lon){if(atlas)atlas.map.flyTo({center:[lon,lat],zoom:z,duration:1400})}
+// the real places of the forum servers come from /api/forum-geo (every server is looked up once with ipinfo.io); a server that is not looked up yet is put on its country ending
+let geoList=[],geoBy={},geoAt=0,geoInfo={known:0,all:0};
+function loadGeo(){
+  if(Date.now()-geoAt<300000)return;geoAt=Date.now();
+  fetch('/api/forum-geo').then(r=>r.json()).then(g=>{geoList=g.servers||[];geoBy={};for(const s of geoList)geoBy[s.h]=s;geoInfo={known:g.known,all:g.all};legend();paintDots()}).catch(()=>{geoAt=0});
+}
+const regionName=(()=>{try{const n=new Intl.DisplayNames(['en'],{type:'region'});return cc=>n.of(cc)||cc}catch(e){return cc=>cc}})();
+function legend(){
+  const list=$('fbMapList');if(!list)return;list.textContent='';
+  const by={};for(const s of geoList)by[s.cc]=(by[s.cc]||0)+s.n;
+  const top=Object.keys(by).sort((a,b)=>by[b]-by[a]).slice(0,8),mx=by[top[0]]||1,all=geoList.reduce((s,x)=>s+x.n,0)||1;
+  // a country is a button: the map goes to its biggest forum server
+  for(const cc of top){const b=mk('button','fb-country'),bar=mk('i');b.type='button';bar.style.width=(100*by[cc]/mx)+'%';
+    b.append(bar,mk('span',null,regionName(cc)),mk('em',null,fmt(by[cc])+' · '+Math.round(100*by[cc]/all)+'%'));
+    b.onclick=async()=>{const s=geoList.filter(x=>x.cc===cc).sort((a,c)=>c.n-a.n)[0];if(!s)return;$('fbMap').scrollIntoView({block:'center',behavior:'smooth'});await startMap();goTo(5,s.lat,s.lon)};
+    list.append(b)}
+  set1('fbMapCount',fmt(geoInfo.known)+' of '+fmt(geoInfo.all)+' forum sites placed');
+}
+function set1(id,v){const e=$(id);if(e)e.textContent=v}
+function posOf(host){const g=geoBy[host];if(g)return [g.lat,g.lon];const c=CC[tldOf(host)];return c?[c[0],c[1]]:null}
+function drawMap(d){
+  if(!$('fbMap'))return;
+  loadGeo();
+  let rings=0;
+  for(const p of (d.newest||[])){
+    if(mapSeen.has(p.u))continue;mapSeen.add(p.u);
+    const pos=posOf(p.i);
+    if(pos&&mapReady&&rings++<12)ring(pos[0],pos[1]); // the first batch is already on the map; a ring is a post that arrived while this tab is open
+  }
+  mapReady=true;
+}
+// the card of a dot: the forum, its numbers, and a button that filters the posts to it
+function card_of(s){
+  const box=mk('div','fb-pop'),go=mk('button','fb-chip','Show its posts');go.type='button';
+  go.onclick=()=>{$('fbFind').value=s.h;if(atlas.popup)atlas.popup.remove();if(last){tickKey='';draw(last)}$('fbLanes').scrollIntoView({behavior:'smooth'})};
+  box.append(mk('b',null,s.h),mk('p',null,fmt(s.n)+' posts · '+regionName(s.cc)+(s.cdn?' · behind a CDN, so the dot shows the CDN':'')),go);return box;
+}
+function paintDots(){
+  if(!atlas||!geoList.length)return;
+  const list=geoList.slice().sort((a,b)=>b.n-a.n),named=[];
+  atlas.map.getSource('forums').setData({type:'FeatureCollection',features:list.map(s=>({type:'Feature',geometry:{type:'Point',coordinates:[s.lon,s.lat]},
+    properties:{h:s.h,cdn:!!s.cdn,r:Math.max(4,Math.min(15,3+Math.sqrt(s.n)/50))}}))});
+  for(const s of list){if(named.length>=8)break;if(named.some(q=>Math.hypot(q.lat-s.lat,q.lon-s.lon)<18))continue;named.push(s)}
+  for(const m of atlas.names)m.remove();
+  atlas.names=named.map(s=>new atlas.lib.Marker({element:mk('span','fb-name',s.h.replace(/^www\./,'')),anchor:'bottom',offset:[0,-12],opacityWhenCovered:'0'})
+    .setLngLat([s.lon,s.lat]).addTo(atlas.map));
+}
+function ring(lat,lon){
+  if(!atlas||$('lxfo').hidden)return;
+  const e=mk('span','fb-ring');e.append(mk('i'));
+  const m=new atlas.lib.Marker({element:e,opacityWhenCovered:'0'}).setLngLat([lon,lat]).addTo(atlas.map);setTimeout(()=>m.remove(),1600);
+}
+let starting=null;
+function startMap(){
+  if(starting)return starting;
+  const box=$('fbMap');box.textContent='';box.append(mk('div','fb-none','Loading the globe…'));
+  starting=(async()=>{
+    const css=document.createElement('link');css.rel='stylesheet';css.href='/flowcdn/vendor/maplibre/maplibre-gl.css';document.head.append(css);
+    const lib=await import('/flowcdn/vendor/maplibre/maplibre-gl.mjs');
+    // Esri's satellite pictures are fetched by our server, with POST (never kept by the cache in front of the site)
+    let failed=0,worked=false,swap=null;
+    lib.addProtocol('forummap',async(p,stop)=>{
+      const [z,y,x]=p.url.slice('forummap://'.length).split('/');
+      const r=await fetch('/api/forum-map?z='+z+'&y='+y+'&x='+x,{method:'POST',signal:stop.signal});
+      if(!r.ok){if(!worked&&++failed===4&&swap)swap();throw new Error(r.status)}
+      worked=true;return {data:await r.arrayBuffer()};
+    });
+    const sentinel={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:13,
+      attribution:'Sentinel-2 cloudless by EOX (CC BY 4.0, modified Copernicus Sentinel data 2016)'};
+    const esri={type:'raster',tiles:['forummap://{z}/{y}/{x}'],tileSize:256,maxzoom:18,
+      attribution:'Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community'};
+    box.textContent='';
+    const map=new lib.Map({container:box,center:[10,25],zoom:1.2,minZoom:0.5, // over the globe the wheel zooms, one finger turns it
+      style:{version:8,projection:{type:'globe'},sky:{'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,.4,7,0]},
+        sources:{earth:box.dataset.esri?esri:sentinel,forums:{type:'geojson',data:{type:'FeatureCollection',features:[]}}},
+        layers:[{id:'earth',type:'raster',source:'earth'},
+          // the biggest come first in the list, so the small ones lie on top and can be picked
+          {id:'forums',type:'circle',source:'forums',paint:{'circle-radius':['get','r'],'circle-color':['case',['get','cdn'],'#fb923c','#3b82f6'],
+            'circle-opacity':.9,'circle-stroke-color':'#fff','circle-stroke-width':1.3}}]}});
+    swap=()=>{map.removeLayer('earth');map.removeSource('earth');map.addSource('earth',sentinel);map.addLayer({id:'earth',type:'raster',source:'earth'},'forums')};
+    map.addControl(new lib.NavigationControl({visualizePitch:false}),'top-right');
+    await new Promise(ok=>map.once('load',ok));
+    atlas={map:map,lib:lib,names:[],popup:null};
+    map.on('click','forums',e=>{const s=geoBy[e.features[0].properties.h];if(!s)return;if(atlas.popup)atlas.popup.remove();
+      atlas.popup=new lib.Popup({offset:12}).setLngLat([s.lon,s.lat]).setDOMContent(card_of(s)).addTo(map)});
+    map.on('mouseenter','forums',()=>{map.getCanvas().style.cursor='pointer'});
+    map.on('mouseleave','forums',()=>{map.getCanvas().style.cursor=''});
+    paintDots();
+    try{localStorage.setItem('fbmap','1')}catch(e){}
+  })().catch(e=>{console.warn(e);starting=null;box.textContent='';box.append(mk('div','fb-none','The globe could not be started on this device.'))});
+  return starting;
+}
+
 // the big number rolls up to its new value
 let rolled=0,rollTok=0;
 function roll(el,to){
@@ -322,7 +481,7 @@ function draw(d){
   if(base===null)base=d.total;const grown=d.total-base;$('fbSince').textContent=grown>0?'+'+fmt(grown)+' since this tab was opened':'New posts appear below as they are saved';
   drawChips(d);drawRing(d);drawCrawl(d);
   if(d.loading){$('fbSpot').textContent='';$('fbSpot').append(mk('div','fb-none','The forum index is loading. The board fills in a moment.'));return}
-  drawTree(d);drawCloud(d);drawSites(d);
+  drawTree(d);drawCloud(d);drawSites(d);drawMap(d);
   if(!paused){drawTicker(d);drawSpot(d);drawLanes(d);seen=new Set((d.newest||[]).map(p=>p.u))}
 }
 
@@ -334,6 +493,16 @@ function open(){
 }
 function close(){if(ws){ws.onclose=null;ws.close();ws=null}}
 window.FZ={open:open,close:close};
+
+// the map's controls: the button that loads it and the places to fly to
+(function(){
+  const bar=$('fbMapNav'),ask=$('fbMapShow');if(!bar||!ask)return;
+  for(const p of PLACES){const b=mk('button','fb-chip',p[0]);b.type='button';b.onclick=async()=>{await startMap();goTo(p[1],p[2],p[3])};bar.append(b)}
+  ask.onclick=startMap;
+  // asked for before: it starts by itself when it comes into sight
+  let before=false;try{before=localStorage.getItem('fbmap')==='1'}catch(e){}
+  if(before&&window.IntersectionObserver){const seen_=new IntersectionObserver(l=>{if(l.some(x=>x.isIntersecting)){seen_.disconnect();startMap()}});seen_.observe($('fbMap'))}
+})();
 
 // the lanes are made once
 for(const k of KEYS){const l=mk('section','fb-lane');l.id='fbL_'+k;l.style.setProperty('--c',LANE[k][1]);const h=mk('div','fb-lh');h.append(mk('i'),mk('b',null,LANE[k][0]),mk('em',null,''));l.append(h,mk('div','fb-list'));$('fbLanes').append(l)}

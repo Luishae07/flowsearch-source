@@ -1,0 +1,96 @@
+FLOWSEARCH NETWORK LICENSE (FNL), version 1.0 - DRAFT
+
+Copyright (c) 2026 Luishae07
+
+This is a draft. It has not been checked by a lawyer, and it is not an OSI-approved open source license.
+
+
+PREAMBLE
+
+The Flowsearch software is free to use, study, change and share. One thing is asked in return: whoever runs a changed copy for the public on the internet
+shares the changes back, so that everybody benefits. Running it for yourself, at home or inside a private network, carries no such duty.
+
+
+1. DEFINITIONS
+
+"Software"          the source code, scripts and documentation of Flowsearch and its crawler that the Licensor publishes under this license.
+"Licensor"          the owner of the copyright in the Software (named above).
+"Licensee"          anybody who uses the Software under this license.
+"Modified Version"  the Software after the Licensee, or anybody else, has changed, added to or removed from it.
+"Private Use"       using the Software only for the Licensee's own purposes, on a computer or network that people outside the Licensee's own household or
+                    organisation cannot reach through the public internet. Running it on localhost or on a private home or company network is Private Use.
+"Public Deployment" making the Software or a Modified Version available over a network to people other than the Licensee, so that they can interact with
+                    it, for example as a public website or service reachable on the internet. A copy that is open only to the Licensee does not count.
+"Source"            the complete corresponding source code of a Modified Version, with the scripts needed to build and run it, but without passwords,
+                    keys and other secrets, and without the data that the Software has collected.
+
+
+2. GRANT
+
+The Licensor grants the Licensee a worldwide, free, non-exclusive right to use, copy, study, change, run and distribute the Software and Modified Versions,
+under the conditions of section 3. The right lasts for as long as the conditions are kept (see section 7).
+
+
+3. CONDITIONS
+
+3.1  Notices.  Every copy and every Modified Version keeps the copyright notice above, this license text and a note saying that it is based on Flowsearch.
+     A Modified Version states plainly that it was changed, and does not present itself as the official Flowsearch.
+
+3.2  Private Use.  Private Use of the Software or of a Modified Version needs nothing more. The Source of a Modified Version that is only used privately
+     does not have to be given to anybody.
+
+3.3  Public Deployment of a Modified Version.  Whoever makes a Modified Version available by Public Deployment must also make its Source available, free
+     of charge and without a login, to everybody who can use the deployment (for example through a link on the site), under this license, no later than
+     30 days after the deployment starts, and for as long as the deployment runs.
+
+3.4  Public Deployment of the unchanged Software.  This needs only the notices of 3.1 and a link to the place where the Software is published.
+
+3.5  Distributing copies.  A copy of the Software or of a Modified Version that is given to anybody else is given under this license, together with the
+     Source.
+
+3.6  No further restrictions.  The Licensee does not add terms that limit what this license allows, and does not ask others to give up these rights.
+
+
+4. CONTENT AND DATA ARE NOT PART OF THE SOFTWARE
+
+This license covers the Software only. The web pages, forum posts, comments, pictures, screenshots, product and video information and other content that
+the Software finds, stores or shows belong to their owners and authors. The Licensor does not own it and cannot license it, and this license gives no rights
+in it. The same goes for pages shown in an API, a data dump or a search result: they may contain information that is not licensed for reuse. Whoever uses
+such content is responsible for respecting the rights of its owners.
+
+
+5. NO WARRANTY
+
+The Software is provided "as is", without any promise that it works, is free of errors, or fits a particular purpose, to the extent the law allows.
+
+
+6. LIMIT OF LIABILITY
+
+To the extent the law allows, the Licensor is not liable for damage that comes from using or not being able to use the Software. This does not limit liability
+for intent or gross negligence, for injury to life, body or health, or for anything else that cannot be limited by law.
+
+
+7. ENDING
+
+The rights under this license end by themselves if the Licensee breaks a condition. They come back if the breach is stopped and put right within 30 days
+after the Licensee learned of it, for the first breach; a later breach ends the rights for good, unless the Licensor agrees to a new start in writing.
+Copies that others received from the Licensee under this license keep their rights as long as those others keep the conditions.
+
+
+8. CONTRIBUTIONS
+
+Changes that are sent to the Licensor to be included in the Software are given under this license. The sender confirms that they may do so, and allows
+the Licensor to also offer the Software with that change under other terms (for example a separate commercial license).
+
+
+9. OTHER TERMS
+
+German law applies, without its rules on conflicts of law, to the extent the law allows. If a part of this license is not valid, the rest stays valid.
+New versions of this license may be published; a copy that was received under one version can keep using that version. If this text is translated, the
+English text counts.
+
+
+NOTES (not part of the license)
+
+* A lawyer should read this text before it is relied on.
+* Content that Flowsearch collects (section 4) is covered by the privacy page and the Impressum, not by this license.

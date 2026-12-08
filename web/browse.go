@@ -1,9 +1,7 @@
 package main
 
-// "Try website" tab: an interactive, slow-motion remote browser. One GitHub Actions job runs real
-// Playwright+Firefox against the site, looping for a few minutes: screenshot -> upload -> poll us for the
-// next click/nav command -> act on it -> repeat. We cache the last frame seen for each URL so clicking
-// something already visited this session shows instantly while a fresh capture happens in the background.
+// "Try website" tab: an interactive remote browser. Switched off: Flowsearch has no browser at the moment
+// (bubridge.go). The session code stays for when there is one again.
 
 import (
 	"crypto/rand"
@@ -66,15 +64,13 @@ func getBrowseSession(id string) *browseSession {
 	return browseSet[id]
 }
 
-// browseToken authenticates GitHub Actions calling us back (poll/frame), reusing the same shared
-// secret the crawler ingest already uses, since it's already a GH repo secret.
+// browseToken is the shared secret of the crawler ingest.
 func browseToken() string {
 	b, _ := os.ReadFile(fsSecrets + "/mysearch_token")
 	return strings.TrimSpace(string(b))
 }
 
-// wmBrowseStart begins a session for the site the webmaster is currently viewing, and kicks off the
-// GitHub Actions browse workflow.
+// wmBrowseStart answers the "Try website" button.
 func wmBrowseStart(w http.ResponseWriter, r *http.Request) {
 	back := func(site, m string) {
 		http.Redirect(w, r, "/webmaster?view=browse&site="+url.QueryEscape(site)+"&msg="+url.QueryEscape(m), http.StatusSeeOther)
@@ -93,10 +89,7 @@ func wmBrowseStart(w http.ResponseWriter, r *http.Request) {
 		back(r.FormValue("site"), "Add the site first.")
 		return
 	}
-	id := newBrowseSession(user, site)
-	go ghCmd("workflow", "run", "browse.yml", "--repo", flowRepo,
-		"-f", "site="+site, "-f", "session="+id).Run()
-	http.Redirect(w, r, "/webmaster?view=browse&site="+url.QueryEscape(site)+"&session="+id, http.StatusSeeOther)
+	back(site, "Try website is switched off: Flowsearch has no browser at the moment.")
 }
 
 func wmBrowseStop(w http.ResponseWriter, r *http.Request) {
@@ -337,14 +330,7 @@ func wmAIExplore(w http.ResponseWriter, r *http.Request) {
 		back(r.FormValue("site"), "Add the site first.")
 		return
 	}
-	go func() {
-		sum, err := aiExploreSite(site)
-		if err != nil {
-			sum = "could not explore it (" + err.Error() + ")"
-		}
-		addNotification(user, site, "AI explored your site: "+sum)
-	}()
-	back(site, "AI is exploring "+site+" now - the result shows up as a notification in about half a minute.")
+	back(site, "AI explore is switched off: Flowsearch has no browser at the moment.")
 }
 
 // wmAIExploreReport receives the AI's summary from the GitHub Actions job and files it as a
@@ -381,18 +367,18 @@ func registerBrowse() {
 	http.HandleFunc("/webmaster/browse/scroll", wmBrowseScroll)
 	http.HandleFunc("/webmaster/browse/drag", wmBrowseDrag)
 	http.HandleFunc("/webmaster/browse/key", wmBrowseKey)
-	http.HandleFunc("/webmaster/browse/poll", wmBrowsePoll)
-	http.HandleFunc("/webmaster/browse/frame", wmBrowseFrame)
 	http.HandleFunc("/webmaster/browse/view", wmBrowseView)
 	http.HandleFunc("/webmaster/browse/status", wmBrowseStatus)
 	http.HandleFunc("/webmaster/ai-explore", wmAIExplore)
-	http.HandleFunc("/webmaster/ai-explore/report", wmAIExploreReport)
 }
 
 
 // aiExploreSite: a real browser opens the site and reads its text, then DeepSeek (the same model as the search
 // answer box) writes a short summary for the owner.
 func aiExploreSite(site string) (string, error) {
+	if !aiEnabled() { // the AI switch is off (aiswitch.go)
+		return "", fmt.Errorf("AI is switched off for now")
+	}
 	text, err := buText(site)
 	if err != nil {
 		return "", err

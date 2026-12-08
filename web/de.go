@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -11,7 +12,7 @@ import (
 
 var deReplacer = strings.NewReplacer(
 	"<html lang=en>", "<html lang=de>",
-	`<a href=/de>Deutsch</a>`, `<a href=/en>English</a>`,
+	`<a href="/de?set=1" rel=nofollow>Deutsch</a>`, `<a href=/en>English</a>`,
 	"Webmaster tools · Logged in as ", "Webmaster-Tools · Angemeldet als ",
 	"Webmaster tools", "Webmaster-Tools",
 	"<h1 id=gh>Log in</h1><p class=sub>to use Webmaster tools</p>", "<h1 id=gh>Anmelden</h1><p class=sub>für die Webmaster-Tools</p>",
@@ -247,6 +248,8 @@ var deReplacer = strings.NewReplacer(
 	">Show in results again</button>", ">Wieder in den Ergebnissen zeigen</button>",
 )
 
+var deShotLinks = regexp.MustCompile(`(/shot/[^"'?\s<>+]+\.(?:jxl|webp))(["' ])`)
+
 type deWriter struct {
 	http.ResponseWriter
 	buf  []byte
@@ -260,6 +263,7 @@ func (d *deWriter) finish() {
 	body := d.buf
 	if strings.HasPrefix(d.Header().Get("Content-Type"), "text/html") {
 		body = []byte(translateOutsideResults(string(body)))
+		body = deShotLinks.ReplaceAll(body, []byte("$1?l=de$2")) // the German screenshots (darkshot.go)
 	}
 	if d.Header().Get("Content-Length") != "" || len(body) > 0 {
 		d.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -280,6 +284,13 @@ func langMux(next http.Handler) http.Handler {
 		p := r.URL.Path
 		if p == "/en" {
 			setLang(w, "en")
+			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		// the "Deutsch" button: a redirect like /en. The /de page itself is cached on the way, and a cached page loses its cookie.
+		if p == "/de" && r.URL.Query().Has("set") {
+			setLang(w, "de")
+			w.Header().Set("Cache-Control", "no-store")
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
 		}
