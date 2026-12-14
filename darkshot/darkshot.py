@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 import urllib.robotparser
 
-AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0 FlowsearchShot/1.0 (+https://flowsearch.org/bots)"
+AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchShot/1.0 (+https://flowsearch.org/bots)"
 LANGUAGES = "en-US, en"
 # the screenshots for the German pages: Swiss exit, German language, and a name of their own (still "FlowsearchShot", so
 # a site's rules for it hold here too)
@@ -86,6 +86,29 @@ def shows_ip(text):
         except ValueError:
             continue
         if "." in found or len(found) >= 10:
+            return True
+    return False
+
+
+def shows_mine(text):
+    """True if the text shows this home connection's address. Other addresses (server lists, and the VPN's own) are
+    fine. If the address could not be looked up, any address counts, to be safe."""
+    mine = []
+    for word in os.environ.get("DARKSHOT_MINE", "").split():
+        try:
+            mine.append(ipaddress.ip_address(word))
+        except ValueError:
+            pass
+    if not any(a.version == 4 for a in mine):
+        return shows_ip(text)
+    # IPv6: the whole home network (the first half of the address) is ours
+    nets = [ipaddress.ip_network("%s/%d" % (a, 32 if a.version == 4 else 64), strict=False) for a in mine]
+    for found in re.findall(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)|(?<![\w:])[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7}(?![\w:])", text):
+        try:
+            address = ipaddress.ip_address(found)
+        except ValueError:
+            continue
+        if any(address in n for n in nets):
             return True
     return False
 
@@ -184,7 +207,7 @@ def allowed(url):
 
 
 OPT_OUT_FILE = "/media/data/mysearch/shot-optout-hosts.txt"  # the same list the web server keeps (shotoptout.go)
-NO_WORDS = ("noimageindex", "noarchive", "nosnippet", "none")
+NO_WORDS = ("noimageindex", "nosnippet", "none")
 
 
 def opted_out(url):
@@ -348,8 +371,8 @@ def photograph(s):
     refused, hidden = run(s, CLEAN_JS, REFUSE_TEXTS, REFUSE_IDS, HIDE)
     time.sleep(0.7)
     say("cookie banner: %d refused, %d hidden" % (refused, hidden))
-    if shows_ip(run(s, "return document.title + ' ' + (document.body ? document.body.innerText : '')")):
-        sys.exit("the page shows an IP address: no picture")
+    if shows_mine(run(s, "return document.title + ' ' + (document.body ? document.body.innerText : '')")):
+        sys.exit("the page shows an IP address: no picture")  # ours
     return base64.b64decode(FOX.wd("GET", s + "/screenshot")), "dark browser"
 
 
@@ -370,7 +393,10 @@ STOPPED_JS = """const out = []; let total = 0;
 for (const [id, c] of [...window.__fsBlocked]) { try {
   if (c.loadInfo.browsingContext?.top?.browserId !== arguments[0]) continue;
   window.__fsBlocked.delete(id); total++;
-  if (c.loadInfo.requestBlockingReason === Ci.nsILoadInfo.BLOCKING_REASON_EXTENSION_WEBREQUEST || c.status === Cr.NS_ERROR_ABORT) out.push(c.URI.spec);
+  // only what the add-on itself stopped: a request cancelled because the page reloaded has the same error code
+  let byAddon = c.loadInfo.requestBlockingReason === Ci.nsILoadInfo.BLOCKING_REASON_EXTENSION_WEBREQUEST;
+  if (!byAddon) try { byAddon = !!c.QueryInterface(Ci.nsIPropertyBag).getProperty('cancelledByExtension'); } catch (e) {}
+  if (byAddon) out.push(c.URI.spec);
 } catch (e) {} }
 return [out, total];"""
 
@@ -382,6 +408,13 @@ def chrome(s, script, *args):
         return run(s, script, *args)
     finally:
         FOX.wd("POST", s + "/moz/context", {"context": "content"})
+
+
+# the hosts the page's code names, fired or not: ad networks often show a robot nothing, but their code is still there
+NAMED_JS = r"""const urls = [...document.querySelectorAll('script[src], iframe[src], iframe[data-src], img[data-src], link[rel~=preconnect], link[rel~=dns-prefetch], link[rel~=preload]')]
+  .map(e => e.getAttribute('data-src') || e.src || e.href);
+for (const t of document.querySelectorAll('script:not([src])')) if (!/json/.test(t.type)) urls.push(...(t.textContent.replace(/\\\//g, '/').match(/(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}\/[^"'`\s<>()\\]*/gi) || []));
+return [...new Set(urls.map(u => { try { return u ? new URL(u, location.href).href.slice(0, 600) : '' } catch (e) { return '' } }))].filter(u => u.startsWith('http')).slice(0, 600);"""
 
 
 def inspect(s, number):
@@ -396,7 +429,10 @@ def inspect(s, number):
     stopped, total = chrome(s, STOPPED_JS, number)
     say("requests: %d seen, %d blocked" % (total, len(stopped)))
     hosts = sorted({urllib.parse.urlsplit(u).hostname or "" for u in stopped} - {""})
-    return json.dumps({"blocked": len(stopped), "seen": total, "hosts": hosts[:200]}).encode(), "looked"
+    code = run(s, NAMED_JS)
+    named = sorted({urllib.parse.urlsplit(u).hostname or "" for u in code} - {""})
+    return json.dumps({"blocked": len(stopped), "seen": total, "hosts": hosts[:200], "named": named[:300],
+                       "urls": sorted({u[:600] for u in stopped})[:200], "codeurls": code}).encode(), "looked"
 
 
 def grade_check(url):
@@ -423,20 +459,35 @@ const find = root => {
   }
   for (const e of root.querySelectorAll('*')) if (e.shadowRoot) { const x = find(e.shadowRoot); if (x) return x; }
 };
-const b = find(document); if (b) { b.click(); return true; } return false;"""
+return find(document) || null;  // the button itself: it gets a real click from the driver (some banners ignore scripted ones)"""
 FRAMES_JS = """return [...document.querySelectorAll('iframe')].filter(f => /sp_message|consent|privacy|cmp|cookie/i.test(f.id + ' ' + f.src + ' ' + f.title)).slice(0, 3);"""
+
+
+def press(s):
+    """A real click on the accept button of the current document or frame. True if there was one and it took."""
+    button = run(s, ACCEPT_JS, ACCEPT_TEXTS)
+    if not button:
+        return False
+    try:
+        FOX.wd("POST", s + "/element/%s/click" % next(iter(button.values())), {})
+    except urllib.error.HTTPError as e:
+        why = e.read().decode("utf-8", "replace")
+        if "discarded" not in why and "no such window" not in why:  # those mean: the banner vanished on the click
+            say("accept: the click did not work: " + why[:150])
+            return False
+    return True
 
 
 def accept(s):
     """Presses the banner's "accept" button, in the page or in the banner's own frame. True if one was found."""
     try:
-        if run(s, ACCEPT_JS, ACCEPT_TEXTS):
+        if press(s):
             return True
         frames = run(s, FRAMES_JS)
         for frame in frames:
             try:
                 FOX.wd("POST", s + "/frame", {"id": frame})
-                found = run(s, ACCEPT_JS, ACCEPT_TEXTS)
+                found = press(s)
             finally:
                 FOX.wd("POST", s + "/frame", {"id": None})
             if found:
@@ -457,6 +508,7 @@ def grade_tabs(urls):
         chrome(s, "window.__fsBlocked.clear();")
         open_tabs = {}  # index -> [tab, number, when the page had arrived]
         agreed = {}  # index -> was an "accept" button pressed (an entry means: it has been looked for)
+        scrolled = {}  # index -> [steps done, time of the last one]
         for i, url in enumerate(urls):
             tab = wd("POST", s + "/window/new", {"type": "tab"})["handle"]
             wd("POST", s + "/window", {"handle": tab})
@@ -475,14 +527,26 @@ def grade_tabs(urls):
                     if i not in agreed and waited >= 1.5:  # banners can be very late: keep looking for up to 18 seconds
                         if accept(s):
                             agreed[i] = True
+                            time.sleep(1.5)  # the choice gets stored, then the page once more: many start their ads only then
+                            wd("POST", s + "/url", {"url": urls[i]})
                             arrived = open_tabs[i][2] = time.time()  # now give the trackers time to start
-                        elif waited >= 18:
+                        elif waited >= 18 or waited >= 6 and not run(s, FRAMES_JS):  # no banner frame in sight: do not wait
                             agreed[i] = False
                             arrived = open_tabs[i][2] = time.time() - 4  # nothing to agree to: read it now
                         if not late:
                             continue
-                    if not (late or arrived and i in agreed and time.time() - arrived >= 4):  # trackers often come late
+                    # trackers often come late; after "accept" many pages load themselves again, so longer then
+                    if not (late or arrived and i in agreed and time.time() - arrived >= (9 if agreed[i] else 4)):
                         continue
+                    if not late:  # down the page in steps and back up: many ads only start once they come into view
+                        step = scrolled.setdefault(i, [0, 0])
+                        if step[0] < 10:
+                            if time.time() - step[1] >= .3:
+                                run(s, "window.scrollTo(0, arguments[0] * Math.min(document.documentElement.scrollHeight, 20000) / 8)", step[0] + 1 if step[0] < 8 else 0)
+                                scrolled[i] = [step[0] + 1, time.time()]
+                            continue
+                        if time.time() - step[1] < 2:  # what the scrolling started gets a moment
+                            continue
                     seen = json.loads(inspect(s, number)[0])
                     seen["accepted"] = agreed.get(i, False)
                     results[i] = json.dumps(seen).encode()

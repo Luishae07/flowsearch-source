@@ -96,11 +96,11 @@ func retakePublic(w http.ResponseWriter, r *http.Request) {
 	}
 	rtMu.Unlock()
 	go func() {
-		err := takeScreenshot(site)
+		err := takeScreenshotFirst(site)
 		rtMu.Lock()
 		j := rtJobs[site]
 		if err != nil {
-			j.State, j.Msg = "failed", "The screenshot could not be taken: the website did not load in time, or it asked for a captcha."
+			j.State, j.Msg = "failed", "No screenshot: "+askWhy(err.Error())+"." // the real reason (shotrequest.go)
 		} else {
 			j.State, j.Msg = "done", "A new screenshot was taken."
 		}

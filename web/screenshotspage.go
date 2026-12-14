@@ -129,7 +129,7 @@ func screenshotsPage(w http.ResponseWriter, r *http.Request) {
 		since = ""
 	}
 	kind := qv.Get("kind") // "sites" = website front pages, "pages" = single pages, "" = everything
-	if kind != "sites" && kind != "pages" {
+	if kind != "sites" && kind != "pages" && kind != "clean" { // "clean" = front pages of sites with no trackers seen
 		kind = ""
 	}
 	favsRaw := strings.TrimSpace(qv.Get("favs")) // the favourites of the visitor (kept in the browser), as a list of names
@@ -155,7 +155,10 @@ func screenshotsPage(w http.ResponseWriter, r *http.Request) {
 		if (kind == "sites" && e.Key != "") || (kind == "pages" && e.Key == "") {
 			continue
 		}
-		if len(favSet) > 0 && !favSet[strings.ToLower(e.Host)] {
+		if kind == "clean" && (e.Key != "" || shotScore(e) != 10) {
+			continue
+		}
+		if len(favSet) > 0 &&!favSet[strings.ToLower(e.Host)] {
 			continue
 		}
 		age := time.Since(e.At)

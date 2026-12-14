@@ -6,7 +6,7 @@ Flowsearch ist Open-Source-Code auf GitHub, unter der Lizenz AGPL-3.0, im Reposi
 
 Diese Bedingungen gelten für flowsearch.org: die Website, die API, den MCP-Server und die Datendumps. Auf anderen Instanzen können andere Nutzungsbedingungen gelten.
 
-Wer für flowsearch.org verantwortlich ist, steht im Impressum. Stand: 7. November 2026.
+Wer für flowsearch.org verantwortlich ist, steht im Impressum. Stand: 12. Dezember 2026.
 
 
 Was du tun kannst
@@ -31,6 +31,7 @@ API, Konten und Schlüssel
 
 Die Grenzen sind 60 Anfragen pro Minute für eine Adresse und 10.000 pro Minute für einen API-Schlüssel. Ein Schlüssel gehört zu einem Konto, und ein Konto kann bis zu 10 Schlüssel haben.
 Von einer Adresse aus kann 1 Konto am Tag und insgesamt 3 Konten angelegt werden.
+Um dein Konto löschen zu lassen, schicke eine E-Mail an die Adresse im Impressum.
 Wenn du ein Konto oder einen API-Schlüssel anlegst, dürfen wir es löschen, ändern oder sichern.
 Wir können einen Schlüssel oder ein Konto abschalten, wenn sie missbraucht werden, bei schwerem Missbrauch ohne Vorwarnung.
 
@@ -42,6 +43,31 @@ Die Webseiten, Forenbeiträge, Bilder und Screenshots, die Flowsearch zeigt, geh
 Für Inhalte, die über die API kommen, gelten die Nutzungsbedingungen, die der Eigentümer der Website festgelegt hat.
 
 Wenn dir eine Website gehört und du sie, eine Seite oder ihre Screenshots hier nicht möchtest, kannst du sie in den Webmaster-Tools entfernen lassen oder an die Adresse im Impressum schreiben. Eine Website, die in ihrer robots.txt oder auf ihren Seiten darum bittet, nicht fotografiert zu werden, wird nicht fotografiert.
+
+
+Datenschutz-Noten
+
+Die Datenschutz-Note einer Website misst ein Programm: Es öffnet die Startseite mit einem Tracker-Blocker und zählt, was blockiert oder im Code der Seite genannt wird. Sie ist eine Momentaufnahme mit unserer eigenen Gewichtung, kein rechtliches Urteil, und kann falsch oder veraltet sein. Mit „Sniff again“ kann eine Website neu gemessen werden, und ihr Betreiber kann an die Adresse im Impressum schreiben.
+
+
+Kurzlinks
+
+Kurzlinks (flowsearch.org/name) sind für eigene oder harmlose Websites. Nutze sie nicht für Betrug, Phishing, schädliche Inhalte oder Inhalte für Erwachsene und nicht, um dich als jemand anderes auszugeben. Wir können jeden Kurzlink entfernen.
+
+
+Unsere Roboter
+
+Was unsere Roboter tun und wie man sie fernhält, steht auf flowsearch.org/bots.
+
+
+MS-DOS und Doom
+
+Der kleine Computer auf der Startseite läuft mit MS-DOS 4, gebaut aus dem Quellcode, den Microsoft unter der MIT-Lizenz veröffentlicht hat, mit FastDoom (GPL) und den Freedoom-Levels (BSD). Er läuft nur in deinem Browser und kommt ohne jede Unterstützung: Es ist alte Software, und was du dort eingibst, ist weg, wenn du die Seite verlässt. Flowsearch ist weder mit Microsoft noch mit den Machern von Doom verbunden und wird nicht von ihnen unterstützt. Die Quellen stehen auf flowsearch.org/dos/about.
+
+
+Der Datendownload
+
+Die Datendumps werden unter der Open Database License (ODbL) 1.0 angeboten. Die darin genannten Seiten gehören weiterhin ihren Eigentümern.
 
 
 Was wir mit deinen Daten machen
@@ -58,7 +84,9 @@ Suchergebnisse, Vorschauen und Warnungen vor unsicheren Websites sind kein Versp
 
 Unsere Verantwortung
 
-Soweit das Gesetz es erlaubt, sind wir nicht verantwortlich für Schäden, die durch die Nutzung von Flowsearch entstehen. Das ändert nichts an unserer Verantwortung bei Vorsatz, grober Fahrlässigkeit oder bei Schäden an Leben, Körper oder Gesundheit.
+Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Schäden an Leben, Körper oder Gesundheit, nach dem Produkthaftungsgesetz und soweit wir eine Garantie übernommen haben.
+Bei einfacher Fahrlässigkeit haften wir nur, wenn wir eine wesentliche Pflicht verletzen, also eine Pflicht, ohne die die Nutzung nicht möglich wäre und auf deren Erfüllung du dich verlassen darfst. In diesem Fall ist die Haftung auf den Schaden begrenzt, der typisch und vorhersehbar ist.
+Im Übrigen ist unsere Haftung ausgeschlossen.
 
 
 Wenn gegen die Bedingungen verstoßen wird
@@ -68,7 +96,8 @@ Wir können eine Adresse sperren, einen Schlüssel abschalten, ein Konto lösche
 
 Änderungen
 
-Wir können diese Bedingungen ändern. Das Datum der letzten Änderung steht oben. Wenn du Flowsearch nach einer Änderung weiter nutzt, akzeptierst du die neuen Bedingungen.
+Wir können diese Bedingungen ändern, wenn es dafür einen guten Grund gibt, etwa eine Gesetzesänderung, ein Sicherheitsproblem oder eine neue oder entfallene Funktion. Das Datum der letzten Änderung steht oben, und wichtige Änderungen kündigen wir auf flowsearch.org/news an, bevor sie gelten.
+Eine Änderung, die dich erheblich benachteiligt, gilt für dein Konto nur, wenn du ihr zustimmst. Die weitere Nutzung von Flowsearch oder Schweigen gilt nicht als Zustimmung. Wenn du nicht zustimmst, kannst du die Nutzung beenden und dein Konto löschen lassen.
 
 
 Recht und Kontakt

@@ -294,10 +294,22 @@ func langMux(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
 		}
+		// German searches live at /de/search: an address of their own, so that the answers can be kept on the way (cached)
+		if p == "/search" && r.Method == http.MethodGet && r.URL.Query().Get("lang") == "" {
+			c, err := r.Cookie("lang")
+			if err == nil && c.Value == "de" || err != nil && prefersGerman(r.Header.Get("Accept-Language")) {
+				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("Vary", "Accept-Language, Cookie")
+				http.Redirect(w, r, "/de/search?"+r.URL.RawQuery, http.StatusFound)
+				return
+			}
+		}
 		de := false
 		if p == "/de" || strings.HasPrefix(p, "/de/") {
 			de = true
-			setLang(w, "de")
+			if p != "/de/search" { // a kept answer carries no cookie
+				setLang(w, "de")
+			}
 			r2 := *r
 			u := *r.URL
 			u.Path = strings.TrimPrefix(p, "/de")

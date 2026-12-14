@@ -81,7 +81,11 @@ func queueGermanShot(host string) {
 	}()
 }
 
-func darkShotFrom(line, address string) ([]byte, error) {
+func darkShotFrom(line, address string) ([]byte, error) { return darkShotFromFirst(line, address, false) }
+
+// darkShotFromFirst: first = a person is waiting for this one (the "Sniff again" button): its file name starts with "0-", which the
+// worker (darkshot/worker.py) takes before all others, so it does not wait behind the bulk lists.
+func darkShotFromFirst(line, address string, first bool) ([]byte, error) {
 	queue := fsData + "/darkshots/" + line
 	if err := os.MkdirAll(queue, 0o755); err != nil {
 		return nil, err
@@ -89,6 +93,9 @@ func darkShotFrom(line, address string) ([]byte, error) {
 	b := make([]byte, 12)
 	rand.Read(b)
 	job := queue + "/" + hex.EncodeToString(b)
+	if first {
+		job = queue + "/0-" + hex.EncodeToString(b)
+	}
 	if err := os.WriteFile(job+".new", []byte(address), 0o644); err != nil {
 		return nil, err
 	}

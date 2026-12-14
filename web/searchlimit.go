@@ -36,7 +36,7 @@ func searchGate(next http.Handler) http.Handler {
 	limited := http.TimeoutHandler(held, searchMax, "The search took too long. Please try again, or use fewer words.")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/search", "/api/v1/search", "/api/v1/forums/search":
+		case "/search", "/de/search", "/api/v1/search", "/api/v1/forums/search":
 			limited.ServeHTTP(w, r)
 		default:
 			next.ServeHTTP(w, r)

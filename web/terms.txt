@@ -2,11 +2,11 @@ Thank you for using Flowsearch!
 
 Flowsearch Terms of Use
 
-Flowsearch is open source code on GitHub, under the AGPL-3.0 license, in the Luishae07/flowsearch-source repository.
+Flowsearch is open source under the AGPL-3.0 license. The code is on GitHub, in the Luishae07/flowsearch-source repository.
 
 These terms apply to flowsearch.org: the website, the API, the MCP server and the data dumps. On other instances, the terms of use may be different.
 
-The person responsible for flowsearch.org is named in the Impressum. Last updated: 7 November 2026.
+The person responsible for flowsearch.org is named in the Impressum. Last updated: 12 December 2026.
 
 
 What you can do
@@ -31,8 +31,9 @@ API, accounts and keys
 
 The limits are 60 requests a minute for an address, and 10,000 a minute for an API key. A key belongs to an account, and an account can hold up to 10 keys.
 An address can make 1 account a day and 3 in all.
-If you make an account or an API key, we are able to delete, change or back up it.
-We can switch off a key or an account that is abused, without warning if it is serious.
+To have your account deleted, send an email to the address in the Impressum.
+If you make an account or an API key, we can delete it, change it or back it up.
+We can switch off a key or an account that is being abused, without warning if the abuse is serious.
 
 
 Content and screenshots
@@ -41,7 +42,32 @@ The web pages, forum posts, pictures and screenshots that Flowsearch shows belon
 
 Content that comes through the API has its own terms of use, set by the owner of the website.
 
-If you own a site and do not want it, a page or its screenshots here, you can have it removed in the webmaster tools or by writing to the address in the Impressum. A site that asks not to be photographed in its robots.txt or its pages is not photographed.
+If you own a site and do not want the site, one of its pages or its screenshots to appear here, you can have them removed in the webmaster tools or by writing to the address in the Impressum. A site that asks not to be photographed in its robots.txt or its pages is not photographed.
+
+
+Privacy scores
+
+The privacy score of a website is measured by a program: it opens the front page with a tracker blocker and counts what is blocked or named in the page's code. It is a snapshot with our own weighting, not a legal judgement, and it can be wrong or out of date. You can measure a website again with "Sniff again", and its owner can write to the address in the Impressum.
+
+
+Short links
+
+Short links (flowsearch.org/name) are for your own or harmless websites. Do not use them for fraud, phishing, harmful or adult content, or to pretend to be somebody else. We can remove any short link.
+
+
+Our robots
+
+What our robots do, and how to tell them to stay away, is described at flowsearch.org/bots.
+
+
+MS-DOS and Doom
+
+The little computer on the front page runs MS-DOS 4, built from the source code Microsoft released under the MIT License, with FastDoom (GPL) and the Freedoom levels (BSD). It runs only in your browser and comes without any support: it is old software, and what you type there is gone when you leave the page. Flowsearch is not connected with or endorsed by Microsoft or the makers of Doom. The credits are at flowsearch.org/dos/about.
+
+
+The data download
+
+The data dumps are offered under the Open Database License (ODbL) 1.0. The pages they list still belong to their owners.
 
 
 What we do with your data
@@ -51,14 +77,16 @@ We only keep the data that is listed on the privacy page, and we only use it to 
 
 No guarantee
 
-Flowsearch is free and comes as it is. It can be slow, wrong, out of date or down, and we can change it or stop it at any time.
+Flowsearch is free and is provided as it is. It can be slow, wrong, out of date or down, and we can change it or stop it at any time.
 
 Search results, previews and warnings about unsafe sites are not a promise. Links lead to other websites, and we are not responsible for them.
 
 
 Our responsibility
 
-As far as the law allows, we are not responsible for damage that comes from using Flowsearch. This does not change our responsibility for intent, gross negligence, or harm to life, body or health.
+We are liable without limit for intent and gross negligence, for harm to life, body or health, under the German Product Liability Act, and where we have given a guarantee.
+For slight negligence we are liable only if we break an essential duty, meaning one without which the service could not be used and which you may rely on. In that case our liability is limited to the damage that is typical and foreseeable.
+Otherwise our liability is excluded.
 
 
 If the terms are broken
@@ -68,7 +96,8 @@ We can block an address, switch off a key, delete an account or remove content, 
 
 Changes
 
-We can change these terms. The date of the last change is at the top. If you keep using Flowsearch after a change, you accept the new terms.
+We can change these terms when there is a good reason, such as a change in the law, a security problem or a new or removed feature. The date of the last change is at the top, and important changes are announced on flowsearch.org/news before they apply.
+A change that puts you at a significant disadvantage applies to your account only if you agree to it. Using Flowsearch or staying silent does not count as agreeing. If you do not agree, you can stop using Flowsearch and have your account deleted.
 
 
 Law and contact

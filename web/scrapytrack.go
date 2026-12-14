@@ -74,15 +74,7 @@ func apiTrackJob(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		rating := trFromCode(site, f.Hosts)
-		grdMu.Lock()
-		// a grade a real browser measured sees more: code alone never makes such a site look better
-		if old := trRatings[site]; old != nil && old.Method != "code" && rating.Score <= old.Score {
-			kept := *old
-			kept.At = rating.At
-			rating = &kept
-		}
-		trRatings[site] = rating
-		grdMu.Unlock()
+		// kept in the file only: grades from code alone are not shown (see trLoad)
 		if file, e := os.OpenFile(trackRatingsFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); e == nil {
 			b, _ := json.Marshal(rating)
 			file.Write(append(b, '\n'))

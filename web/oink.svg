@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<!-- Oink, the Flowsearch privacy-sniffing pig. (c) Flowsearch, CC BY-NC-ND 4.0 (https://creativecommons.org/licenses/by-nc-nd/4.0/): share with credit, not for commercial use, no changes. -->
+<defs>
+<linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc4cf"/><stop offset="1" stop-color="#ff9fb2"/></linearGradient>
+</defs>
+<!-- ears -->
+<path d="M44 66c-12-26 6-44 30-36 10 4 14 14 12 24z" fill="#ff8fa6"/><path d="M156 66c12-26-6-44-30-36-10 4-14 14-12 24z" fill="#ff8fa6"/>
+<path d="M52 60c-5-14 4-22 16-18 4 2 6 6 6 10z" fill="#ffb6c4"/><path d="M148 60c5-14-4-22-16-18-4 2-6 6-6 10z" fill="#ffb6c4"/>
+<!-- the head -->
+<circle cx="100" cy="108" r="64" fill="url(#skin)"/>
+<circle cx="64" cy="124" r="11" fill="#ff7b95" fill-opacity=".35"/><circle cx="136" cy="124" r="11" fill="#ff7b95" fill-opacity=".35"/>
+<!-- the eyes, looking at the magnifying glass -->
+<circle cx="76" cy="92" r="8" fill="#2a1a22"/><circle cx="124" cy="92" r="8" fill="#2a1a22"/>
+<circle cx="79" cy="89" r="3" fill="#fff"/><circle cx="127" cy="89" r="3" fill="#fff"/>
+<path d="M64 76c6-6 14-6 20-2M116 74c6-4 14-4 20 2" fill="none" stroke="#b0536b" stroke-width="3.5" stroke-linecap="round"/>
+<!-- the snout -->
+<ellipse cx="100" cy="128" rx="32" ry="23" fill="#ff7f9b"/>
+<ellipse cx="88" cy="128" rx="6" ry="9" fill="#a53a58"/><ellipse cx="112" cy="128" rx="6" ry="9" fill="#a53a58"/>
+<path d="M82 148c10 8 26 8 36 0" fill="none" stroke="#a53a58" stroke-width="3.5" stroke-linecap="round"/>
+<!-- the magnifying glass, sniffing for trackers -->
+<g transform="translate(-14 -14) rotate(-18 150 150)">
+<circle cx="150" cy="150" r="24" fill="#cfeaff" fill-opacity=".35" stroke="#ffb347" stroke-width="7"/>
+<path d="M168 170l22 24" stroke="#ff5e62" stroke-width="9" stroke-linecap="round"/>
+<path d="M138 142c3-5 8-8 13-8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-opacity=".8"/>
+</g>
+</svg>

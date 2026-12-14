@@ -109,7 +109,7 @@ const shotJS = `<script>(()=>{const f=window.fetch;` +
 	`const ts=()=>new Promise((ok,no)=>{const go=()=>{const d=document.createElement('div');d.style.cssText='position:fixed;right:16px;bottom:16px;z-index:2147483647';document.body.appendChild(d);` +
 	`turnstile.render(d,{sitekey:'0x4AAAAAAGkIongJKTRGxcFJ',action:'screenshot',theme:'dark',callback:t=>{ok(t);setTimeout(()=>d.remove(),800)},'error-callback':()=>{d.remove();no(new Error('challenge'))}})};` +
 	`if(window.turnstile)return go();const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=go;s.onerror=no;document.head.appendChild(s)});` +
-	`window.fetch=async(u,o)=>{if(o&&o.method==='POST'&&/^\/(api\/retake|screenshots\/page)/.test(String(u))){` +
+	`window.fetch=async(u,o)=>{if(o&&o.method==='POST'&&/^\/(api\/retake|api\/resniff|screenshots\/page)/.test(String(u))){` +
 	`if(navigator.webdriver)return new Response('{"state":"failed","message":"Programs cannot ask for screenshots."}',{status:403});` +
 	`const t=await(await f('/api/shot-ticket')).json(),e=new TextEncoder();let n=0;for(;;n+=256){const h=await Promise.all(Array.from({length:256},(_,i)=>crypto.subtle.digest('SHA-256',e.encode(t.c+':'+(n+i)))));` +
 	`const i=h.findIndex(x=>Math.clz32(new DataView(x).getUint32(0))>=t.need);if(i>=0){n+=i;break}}o=Object.assign({},o,{headers:{'X-Shot-Ticket':t.c+'|'+t.m+'|'+n,'X-Turnstile':await ts()}})}return f(u,o)}})();</script>`

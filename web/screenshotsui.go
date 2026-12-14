@@ -60,6 +60,8 @@ const shotUICSS = `<style>
 .wl-fav{position:relative;flex:none;width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;overflow:hidden}
 .wl-fav img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
 .wl-t .nw{position:absolute;left:8px;top:8px;background:var(--acc);color:var(--acc-ink);font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:3px 9px;border-radius:99px;text-transform:uppercase}
+.wl-pig{position:absolute;left:8px;top:8px;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;color:#fff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.wl-pig.g{background:rgba(22,140,82,.72)}.wl-pig.m{background:rgba(190,130,0,.75)}.wl-pig.b{background:rgba(200,50,60,.75)}.wl-t .wl-pig~.nw{top:38px}
 .wl-h{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:17px;cursor:pointer;opacity:0;transform:scale(.8);transition:opacity .2s,transform .2s,background .2s;backdrop-filter:blur(6px)}
 .wl-t:hover .wl-h,.wl-t:focus-within .wl-h,.wl-h.on{opacity:1;transform:none}.wl-h.on{background:#e5365b}
 @media(hover:none){.wl-h{opacity:1;transform:none}.wl-t .in{transform:none;opacity:1}}
@@ -93,7 +95,29 @@ const shotUICSS = `<style>
 .wvh div{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:22px 28px;min-width:280px}
 .wvh h3{margin:0 0 10px}.wvh p{margin:7px 0;display:flex;gap:18px;justify-content:space-between}.wvh kbd{border:1px solid var(--line);border-radius:6px;padding:1px 8px;font:inherit;font-size:13px;background:color-mix(in srgb,var(--line) 60%,transparent)}
 @media(max-width:700px){.wl-top h1{font-size:18px}.wl-n{display:none}.wl-grid.feat .wl-t:nth-of-type(1){grid-column:auto;grid-row:auto;aspect-ratio:16/10}.wv .strip{display:none}.wv .mid{padding:0 4px}.wv .rb.pv,.wv .rb.nx{position:absolute;bottom:130px}.wv .rb.pv{left:10px}.wv .rb.nx{right:10px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.wl{--min:320px;--g:14px}
+.wl-hero{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;padding:30px clamp(14px,2.5vw,36px) 20px}
+.wl-hero::before{content:"";position:absolute;inset:-60px 0 0;z-index:-1;background:radial-gradient(420px 220px at 12% 40%,#ffb34740,transparent 70%),radial-gradient(520px 260px at 55% 10%,#6f6bff38,transparent 70%),radial-gradient(420px 240px at 90% 60%,#2fd6c433,transparent 70%);pointer-events:none}
+.wl-hero h1{margin:0;font-size:clamp(40px,7vw,84px);line-height:.95;letter-spacing:-.055em;background:linear-gradient(100deg,var(--ink) 30%,var(--acc),#ff7ab6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wl-hero p{margin:10px 0 0;color:var(--dim);font-size:16px}
+.wl-stats{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.wl-stat{padding:12px 18px;border-radius:18px;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);background:color-mix(in srgb,var(--card) 55%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 18%,transparent)}
+.wl-stat b{display:block;font-size:26px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.wl-stat small{color:var(--dim);font-size:12px}
+.wl-spark{display:flex;align-items:flex-end;gap:3px;height:32px}.wl-spark i{width:6px;border-radius:3px;background:var(--acc);min-height:3px}
+.wl-bar{box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 20%,transparent),0 18px 50px -24px #000;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(24px) saturate(1.8);-webkit-backdrop-filter:blur(24px) saturate(1.8)}
+.wl-seg{display:flex;gap:2px;padding:4px;border-radius:99px;background:color-mix(in srgb,var(--line) 45%,transparent);overflow-x:auto;max-width:100%;scrollbar-width:none}
+.wl-seg .wl-p{padding:7px 14px}.wl-seg .wl-p.on{background:var(--acc);color:var(--acc-ink);font-weight:700}
+.wl-panel{display:none;padding:4px 16px 14px;gap:12px 28px;flex-wrap:wrap;border-top:1px solid var(--line)}.wl-panel.on{display:flex}
+.wl-grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:10px}.wl-grp .lab{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.1em;width:100%}
+.wl-t{border-radius:16px;box-shadow:0 14px 34px -20px #000;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,box-shadow .25s;animation-name:wlfade}
+@keyframes wlfade{from{opacity:0}}
+.wl-t:hover{z-index:2;box-shadow:0 30px 60px -22px #000,0 0 0 2px color-mix(in srgb,var(--acc) 75%,transparent)}
+.wl-t::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),#ffffff30,transparent 60%);opacity:0;transition:opacity .25s}
+.wl-t:hover::after{opacity:1}
+.wl-t .in{left:8px;right:8px;bottom:8px;padding:9px 12px;border-radius:12px;background:rgba(14,16,24,.55);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px) saturate(1.7);-webkit-backdrop-filter:blur(14px) saturate(1.7);transform:translateY(130%)}
+@media(hover:none){.wl-t .in{transform:none}}
+@media(max-width:700px){.wl{--g:8px}.wl-hero{padding-top:16px}.wl-stat{padding:8px 12px}.wl-stat b{font-size:19px}.wl-spark{display:none}.wl-bar{position:static}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.wl-t{transform:none!important}}
 </style>`
 
 const shotUIJS = `<div class=wv id=wv aria-hidden=true role=dialog aria-label="Picture viewer"><div class=bgp id=wvbg></div><div class=bar id=wvbar></div>
@@ -111,6 +135,14 @@ function bucket(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx
 function tint(p){try{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(p,0,0,1,1);const d=x.getImageData(0,0,1,1).data,t=p.closest('.wl-t');if(t){t.dataset.c=bucket(d[0],d[1],d[2]);t.style.setProperty('--rgb',d[0]+','+d[1]+','+d[2]);if(grid.dataset.color)applyColor()}}catch(e){}}
 function fade(r){r.querySelectorAll('img.pic:not(.seen)').forEach(p=>{p.classList.add('seen');const ok=()=>{p.classList.add('ok');tint(p)};if(p.complete&&p.naturalWidth)ok();else p.addEventListener('load',ok)})}
 fade(document);
+// the filter panel, and cards that lean towards the pointer
+const fil=$('wlfil'),pan=$('wlpanel');fil.onclick=()=>fil.setAttribute('aria-expanded',pan.classList.toggle('on'));
+if(matchMedia('(hover:hover)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  const flat=t=>{t.style.removeProperty('--rx');t.style.removeProperty('--ry')};
+  grid.addEventListener('pointermove',e=>{const t=e.target.closest('.wl-t');if(!t)return;const r=t.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    t.style.setProperty('--mx',x*100+'%');t.style.setProperty('--my',y*100+'%');t.style.setProperty('--rx',(.5-y)*7+'deg');t.style.setProperty('--ry',(x-.5)*7+'deg')});
+  grid.addEventListener('pointerout',e=>{const t=e.target.closest('.wl-t');if(t&&!t.contains(e.relatedTarget))flat(t)});
+}
 // colour: tiles whose colour is known and different are hidden
 function applyColor(){const c=grid.dataset.color||'';tiles().forEach(t=>{t.style.display=(c&&t.dataset.c&&t.dataset.c!==c)?'none':''})}
 document.querySelectorAll('.wl-sw').forEach(b=>b.onclick=()=>{const on=b.classList.contains('on');document.querySelectorAll('.wl-sw').forEach(x=>x.classList.remove('on'));if(on)delete grid.dataset.color;else{b.classList.add('on');grid.dataset.color=b.dataset.c}applyColor()});
@@ -202,6 +234,15 @@ func shotImg(e shotEntry) string {
 		return "/pshot/" + e.Key + ".jxl"
 	}
 	return "/shot/" + url.PathEscape(e.Host) + ".jxl"
+}
+
+// shotScore: the privacy score (out of 10) of the site a picture shows, as seen from the US; 0 = not measured yet
+func shotScore(e shotEntry) int {
+	trLoad()
+	if r := trGet(trackSite(hostOf(shotOpen(e)))); r != nil && r.Method == "ublock" && r.At > 1796723658 {
+		return trOut10(r.Score)
+	}
+	return 0
 }
 
 func shotHref(e shotEntry) string {
@@ -310,8 +351,22 @@ func shotAppHTML(v shotView) string {
 		return fmt.Sprintf(`<a class="%s" href="%s">%s%s</a>`, cls, html.EscapeString(href), label, small)
 	}
 
-	b.WriteString(`<div class=wl><header class=wl-bar><div class=wl-top>`)
-	fmt.Fprintf(&b, `<h1>Screenshots <b>·</b> Wall</h1><span class=wl-n>%s pictures · %s today · %s this week</span>`, commas(v.Total), commas(v.Today), commas(v.Week))
+	b.WriteString(`<div class=wl><section class=wl-hero><div><h1>The Wall</h1><p>The web, photographed by our own robot.</p><p><a class=wl-b href="/screenshots/wrapped">🎁 Screenshot Wrapped</a> <a class=wl-b href="/screenshots/tv">📺 Wall TV</a></p></div><div class=wl-stats>`)
+	fmt.Fprintf(&b, `<div class=wl-stat><b>%s</b><small>pictures</small></div><div class=wl-stat><b>%s</b><small>today</small></div><div class=wl-stat><b>%s</b><small>this week</small></div>`, commas(v.Total), commas(v.Today), commas(v.Week))
+	top := 1
+	for _, n := range v.Daily {
+		top = max(top, n)
+	}
+	b.WriteString(`<div class=wl-stat><div class=wl-spark>`)
+	for _, n := range v.Daily {
+		fmt.Fprintf(&b, `<i style="height:%d%%" title="%d"></i>`, n*100/top, n)
+	}
+	b.WriteString(`</div><small>last 14 days</small></div></div></section><header class=wl-bar><div class=wl-top><div class=wl-seg>`)
+	b.WriteString(pill("Everything", base(v.Q, v.Since, "", v.SortBy, ""), "", v.Kind == "" && !v.FavMode))
+	b.WriteString(pill("Front pages", base(v.Q, v.Since, "sites", v.SortBy, ""), "", v.Kind == "sites" && !v.FavMode))
+	b.WriteString(pill("Single pages", base(v.Q, v.Since, "pages", v.SortBy, ""), "", v.Kind == "pages" && !v.FavMode))
+	b.WriteString(pill("🐽 No trackers", base(v.Q, v.Since, "clean", v.SortBy, ""), "", v.Kind == "clean" && !v.FavMode))
+	b.WriteString(`</div>`)
 	fmt.Fprintf(&b, `<form class=wl-find method=get action=/screenshots><input name=q value="%s" placeholder="Find a website   ( / )" aria-label="Find a website" autocomplete=off>`, html.EscapeString(v.Q))
 	for _, h := range [][2]string{{"since", v.Since}, {"kind", v.Kind}, {"sort", v.SortBy}, {"favs", v.Favs}} {
 		if h[1] != "" {
@@ -322,26 +377,26 @@ func shotAppHTML(v shotView) string {
 	if v.FavMode {
 		favCls += " on"
 	}
-	fmt.Fprintf(&b, `</form><div class=wl-btns><button class="%s" id=wlfavs type=button>♥ <small>0</small></button><button class=wl-b id=wlrand type=button>🎲 Random</button><button class=wl-b id=wlview type=button>⧉ Link</button></div></div>`, favCls)
+	fmt.Fprintf(&b, `</form><div class=wl-btns><button class="%s" id=wlfavs type=button>♥ <small>0</small></button><button class=wl-b id=wlrand type=button>🎲 Random</button><button class=wl-b id=wlview type=button>⧉ Link</button><button class=wl-b id=wlfil type=button aria-expanded=false>⚙ Filters</button></div></div>`, favCls)
 
-	b.WriteString(`<div class=wl-row><span class=lab>Show</span>`)
-	b.WriteString(pill("Everything", base(v.Q, v.Since, "", v.SortBy, ""), commas(v.Total), v.Kind == "" && !v.FavMode))
-	b.WriteString(pill("Front pages", base(v.Q, v.Since, "sites", v.SortBy, ""), commas(v.Sites), v.Kind == "sites" && !v.FavMode))
-	b.WriteString(pill("Single pages", base(v.Q, v.Since, "pages", v.SortBy, ""), commas(v.Pages), v.Kind == "pages" && !v.FavMode))
-	b.WriteString(`<span class=lab>Taken</span>`)
+	open := "" // the panel stays open while one of its filters is in use
+	if v.Since != "" || v.SortBy != "" {
+		open = " on"
+	}
+	b.WriteString(`<div class="wl-panel` + open + `" id=wlpanel><div class=wl-grp><span class=lab>Taken</span>`)
 	b.WriteString(pill("Any time", base(v.Q, "", v.Kind, v.SortBy, v.Favs), "", v.Since == ""))
 	for i, sw := range shotWindows {
 		b.WriteString(pill(sw.Label, base(v.Q, sw.Key, v.Kind, v.SortBy, v.Favs), commas(v.Counts[i]), v.Since == sw.Key))
 	}
-	b.WriteString(`<span class=lab>Order</span>`)
+	b.WriteString(`</div><div class=wl-grp><span class=lab>Order</span>`)
 	b.WriteString(pill("Newest", base(v.Q, v.Since, v.Kind, "", v.Favs), "", v.SortBy == ""))
 	b.WriteString(pill("Oldest", base(v.Q, v.Since, v.Kind, "old", v.Favs), "", v.SortBy == "old"))
 	b.WriteString(pill("A to Z", base(v.Q, v.Since, v.Kind, "az", v.Favs), "", v.SortBy == "az"))
-	b.WriteString(`<span class=lab>Colour</span>`)
+	b.WriteString(`</div><div class=wl-grp><span class=lab>Colour</span>`)
 	for _, c := range shotColors {
 		fmt.Fprintf(&b, `<button type=button class=wl-sw data-c="%s" style="--sw:%s" aria-label="%s" title="%s"></button>`, c[0], c[1], c[0], c[0])
 	}
-	b.WriteString(`<span class=lab>Size</span><input class=wl-size id=wlsize type=range min=160 max=640 step=10 value=300 aria-label="Size of the pictures"></div></header>`)
+	b.WriteString(`</div><div class=wl-grp><span class=lab>Size</span><input class=wl-size id=wlsize type=range min=160 max=640 step=10 value=320 aria-label="Size of the pictures"></div></div></header>`)
 
 	b.WriteString(`<div class=wl-new id=wlnew><span><b id=wlnewn>0</b> new screenshots</span><a href="">Show them</a></div>`)
 	favFlag := map[bool]string{true: "1", false: ""}[v.FavMode]
@@ -376,7 +431,7 @@ func shotAppHTML(v shotView) string {
 		}
 		b.WriteString(`</div>`)
 	}
-	fmt.Fprintf(&b, `<p class=wl-note>A page gets a screenshot when its result first shows up in a search. Today %d of %d automatic screenshots are used, %d are waiting in line. The pictures are JPEG XL: a browser that supports that format is needed.</p><p class=wl-note>The pictures are small previews of public pages, shown so that sites are easier to find. The pages and their content belong to the sites' owners. A site that asks not to be photographed (robots.txt, noimageindex, noarchive) is skipped. The owner of a site can have its screenshots deleted in the <a href="/webmaster">webmaster tools</a> or by writing to the address in the <a href="/impressum.txt">Impressum</a>.</p></div>`, v.Taken, v.PerDay, v.Waiting)
+	fmt.Fprintf(&b, `<p class=wl-note>A page gets a screenshot when its result first shows up in a search. Today %d of %d automatic screenshots are used, %d are waiting in line. The pictures are JPEG XL: a browser that supports that format is needed. 🐽 is the privacy score of the site: 10 means no trackers were seen.</p><p class=wl-note>The pictures are small previews of public pages, shown so that sites are easier to find. The pages and their content belong to the sites' owners. A site that asks not to be photographed (robots.txt, noimageindex, nosnippet) is skipped. The owner of a site can have its screenshots deleted in the <a href="/webmaster">webmaster tools</a> or by writing to the address in the <a href="/impressum.txt">Impressum</a>.</p></div>`, v.Taken, v.PerDay, v.Waiting)
 	b.WriteString(shotUIJS)
 	return b.String()
 }
@@ -397,6 +452,15 @@ func shotUICardN(e shotEntry, n int) string {
 	badge := ""
 	if time.Since(e.At) < time.Hour {
 		badge = `<span class=nw>New</span>`
+	}
+	if n := shotScore(e); n > 0 { // before the "New" badge, which then sits below it
+		cls := "b"
+		if n >= 9 {
+			cls = "g"
+		} else if n >= 6 {
+			cls = "m"
+		}
+		badge = fmt.Sprintf(`<span class="wl-pig %s" title="Privacy score: 10 = no trackers seen">🐽 %d/10</span>`, cls, n) + badge
 	}
 	hue := shotHue(host)
 	fav := fmt.Sprintf(`<span class=wl-fav style="background:hsl(%d 55%% 45%%)">%s<img src="/flowcdn/fav/%s.jxl" alt="" loading=lazy referrerpolicy=no-referrer onerror="this.remove()"></span>`, hue, html.EscapeString(initial), url.PathEscape(host))

@@ -77,7 +77,7 @@ func sitemapXML(w http.ResponseWriter, r *http.Request) {
 -->` + "\n<!-- 🏠 The front door. Knock politely. -->\n")
 		add("/", "daily", "1.0")
 		b.WriteString("<!-- 🎪 Main attractions. No running, no scraping, no feeding the crawler. -->\n")
-		for _, p := range []string{"/screenshots", "/live", "/chart", "/quiz", "/compare", "/tools", "/more", "/communities", "/news", "/status", "/developers", "/data"} {
+		for _, p := range []string{"/screenshots", "/live", "/chart", "/quiz", "/compare", "/tools", "/more", "/communities", "/news", "/status", "/developers", "/data", "/bots"} {
 			add(p, "daily", "0.7")
 		}
 		b.WriteString("<!-- 📜 Serious pages. Please make a serious face while crawling them. 🧐 -->\n")

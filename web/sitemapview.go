@@ -121,13 +121,13 @@ func robotsSitemapsPanel(site, csrf string) string {
 	}
 	f := loadScan(site)
 	if f == nil {
-		return head(`No scan yet. Press <b>Scan now</b>: Scrapy Cloud reads the file and the sitemaps in it when the running job ends, within about half an hour.`) + `</div>`
+		return head(`No scan yet. Press <b>Scan now</b>: the file and the sitemaps in it are read right away.`) + `</div>`
 	}
 	when := f.Scanned
 	if t, err := time.Parse(time.RFC3339, f.Scanned); err == nil {
 		when = t.UTC().Format("2006-01-02 15:04 UTC") + " (" + ago(time.Since(t)) + ")"
 	}
-	sub := `Scanned ` + html.EscapeString(when) + ` on Scrapy Cloud. robots.txt: ` + html.EscapeString(f.Robots) + `.`
+	sub := `Scanned ` + html.EscapeString(when) + `. robots.txt:` + html.EscapeString(f.Robots) + `.`
 	var b strings.Builder
 	b.WriteString(head(sub))
 	switch {
@@ -206,14 +206,19 @@ func wmSitemapScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scanMu.Lock()
-	wait := time.Minute - time.Since(scanLast[site])
-	if wait > 0 {
+	if time.Since(scanLast[site]) < 10*time.Second {
 		scanMu.Unlock()
-		back("A scan of " + site + " was started a moment ago. Try again in a minute.")
+		back("A scan of " + site + " was done a moment ago.")
 		return
 	}
 	scanLast[site] = time.Now()
 	scanMu.Unlock()
-	go scrapyRun(url.Values{"spider": {"scan"}, "site": {site}, "report": {"https://flowsearch.org/api/scanjob"}})
-	back("Scanning " + site + ": it is queued on Scrapy Cloud. Reload this tab in about half an hour.")
+	done := make(chan struct{})
+	go func() { scanNow(site); close(done) }() // sitemapscan.go
+	select {
+	case <-done:
+		back("Scanned " + site + ".")
+	case <-time.After(15 * time.Second): // the VPN is busy with another robot: the scan goes on by itself
+		back("The scan of " + site + " is waiting for its turn. Reload this tab in a minute.")
+	}
 }

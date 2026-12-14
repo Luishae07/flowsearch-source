@@ -44,6 +44,9 @@ type trackRating struct {
 	At      int64    `json:"at"`
 	Method  string   `json:"method,omitempty"` // "code": from the page's code; "browser": the own browser, from the US; "": in a real browser
 	Accepted bool `json:"accepted,omitempty"` // measured after pressing "accept" on a cookie banner
+	Coded []string `json:"coded,omitempty"` // ad and tracking companies named in the page's code but not seen loading
+	BlockedURLs []string `json:"blocked_urls,omitempty"` // full addresses uBlock Origin stopped
+	CodeURLs    []string `json:"code_urls,omitempty"`    // full addresses in the code, of the companies above
 	// EU: the same page as a visitor from the EU got it (nil: not measured from there)
 	EU *trackRating `json:"eu,omitempty"`
 }
@@ -60,6 +63,7 @@ var (
 )
 
 const trRefresh = 30 * 24 * time.Hour // a grade is measured again after this
+const trCounted = 1796722711          // since then only what uBlock itself stopped is counted
 const trRetry = 7 * 24 * time.Hour    // a site that did not load is tried again after this
 
 func trLoad() {
@@ -81,7 +85,9 @@ func trLoad() {
 			sc.Buffer(make([]byte, 1<<20), 4<<20)
 			for sc.Scan() {
 				var r trackRating
-				if json.Unmarshal(sc.Bytes(), &r) == nil && r.Site != "" && r.Grade != "" {
+				// Only grades a real browser measured are shown: reading the code alone misses most trackers and made sites look clean.
+				// Browser scores from before trCounted also counted requests cancelled by a reload as blocked: not believed either.
+				if json.Unmarshal(sc.Bytes(), &r) == nil && r.Site != "" && r.Grade != "" && r.Method == "ublock" && r.At >= trCounted {
 					rr := r
 					trRatings[r.Site] = &rr // the last line of a site wins
 				}
@@ -162,7 +168,7 @@ func queueTrackRating(host string) {
 	}
 	grdMu.Lock()
 	defer grdMu.Unlock()
-	if r := trRatings[site]; r != nil && r.Method == "ublock" && (r.EU != nil || !euGrading()) && time.Since(time.Unix(r.At, 0)) < trRefresh { // grades from code alone are measured again
+	if r := trRatings[site]; r != nil && r.Method == "ublock" && r.At > 1796723658 /* code addresses count like blocked ones since then */ && (r.EU != nil || !euGrading()) && time.Since(time.Unix(r.At, 0)) < trRefresh { // grades from code alone are measured again
 		return
 	}
 	if t, ok := trTried[site]; ok && time.Since(t) < trRetry {
@@ -255,12 +261,16 @@ func trackBlock(host string) string {
 	r := trGet(site)
 	if r == nil {
 		queueTrackRating(site)
-		return `<h2 id=privacy>Privacy</h2><div class=ft-box>This website has not been measured yet. Flowsearch is doing it in the background: look again in about an hour.</div>`
+		if gradeRefused(site) {
+			return privHead() + `<div class=ft-box><b>Not measured:</b> this website's robots.txt asks robots like ours to stay out, and we do.</div>`
+		}
+		return privHead() + `<div class=ft-box>This website has not been measured yet. Flowsearch is doing it in the background: look again in about an hour.</div>`
 	}
 	queueTrackRating(site)
 	n := trOut10(r.Score)
 	var b strings.Builder
-	fmt.Fprintf(&b, `<h2 id=privacy>Privacy</h2><div class=ft-box><div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><b style="font-size:40px;line-height:1;color:%s">%d/10</b><span>privacy score <span style="color:var(--dim)">(10 means no trackers seen, 1 means very many)</span></span></div>`, trColor10(n), n)
+	b.WriteString(privHead())
+	fmt.Fprintf(&b, `<div class=ft-box><div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><b style="font-size:40px;line-height:1;color:%s">%d/10</b><span>privacy score <span style="color:var(--dim)">(10 means no trackers seen, 1 means very many)</span></span></div>`, trColor10(n), n)
 	fmt.Fprintf(&b, `<p style="margin:12px 0 4px">The front page talks to: <b>%s</b>.</p>`, html.EscapeString(trWhat(r)))
 	if len(r.Names) > 0 {
 		b.WriteString(`<ul style="margin:6px 0 8px;padding-left:20px">`)
@@ -268,6 +278,9 @@ func trackBlock(host string) string {
 			kind := "tracking"
 			if i < r.Ads {
 				kind = "advertising"
+			}
+			if r.Method == "ublock" && trWeight(nm) == 3 {
+				kind += " · heavy"
 			}
 			fmt.Fprintf(&b, `<li>%s <span style="color:var(--dim)">%s</span></li>`, html.EscapeString(nm), kind)
 		}
@@ -278,13 +291,27 @@ func trackBlock(host string) string {
 			if m.Method != "ublock" {
 				return html.EscapeString(trWhat(m))
 			}
-			return fmt.Sprintf("%d blocked, %s", m.Reqs, map[bool]string{true: "after pressing accept", false: "no accept button found"}[m.Accepted])
+			return fmt.Sprintf("%d found, %s", m.Reqs, map[bool]string{true: "after pressing accept", false: "no accept button found"}[m.Accepted])
 		}
 		fmt.Fprintf(&b, `<p style="margin:10px 0 4px">🇺🇸 Seen from the US: <b>%d/10</b> (%s)<br>🇪🇺 Seen from the EU (Poland): <b>%d/10</b> (%s)</p>`, n, seen(r), trOut10(r.EU.Score), seen(r.EU))
 	}
+	urls :=func(title string, list []string) {
+		if len(list) == 0 {
+			return
+		}
+		fmt.Fprintf(&b, `<details style="margin:8px 0"><summary style="cursor:pointer">%s (%d)</summary><ul style="margin:6px 0;padding-left:18px;font:12px/1.6 monospace;overflow-wrap:anywhere">`, title, len(list))
+		for _, u := range list {
+			b.WriteString(`<li>` + html.EscapeString(u) + `</li>`) // text only: nobody should click a tracker
+		}
+		b.WriteString(`</ul></details>`)
+	}
+	urls("🇺🇸 Tracker addresses, seen from the US", append(append([]string{}, r.BlockedURLs...), r.CodeURLs...))
+	if r.EU != nil {
+		urls("🇪🇺 Tracker addresses, seen from the EU", append(append([]string{}, r.EU.BlockedURLs...), r.EU.CodeURLs...))
+	}
 	how := fmt.Sprintf("by opening the front page in a browser and watching which other companies it talks to (%d requests). It says &ldquo;at least&rdquo;: a tracker that only loads after a click or after accepting cookies is not seen", r.Reqs)
 	if r.Method == "ublock" {
-		how = fmt.Sprintf("by opening the front page in a browser with <b>uBlock Origin</b> switched on: requests it blocked from the US: <b>%d</b>, the website's own trackers included. Every blocked request counts. A cookie banner&rsquo;s &ldquo;accept&rdquo; button is pressed where one is found (%s here)", r.Reqs, map[bool]string{true: "it was", false: "none was found"}[r.Accepted])
+		how = fmt.Sprintf("by opening the front page in a browser with <b>uBlock Origin</b> switched on: tracker requests found from the US: <b>%d</b>, the website's own included: those uBlock blocked and those written in the page's code, which count the same. Every company adds a weight: 3 for those that profile people across websites or record what they do, 0 for privacy-friendly visitor counters, 1 for the rest. The page is scrolled down and back up, and a cookie banner&rsquo;s &ldquo;accept&rdquo; button is pressed where one is found (%s here)", r.Reqs, map[bool]string{true: "it was", false: "none was found"}[r.Accepted])
 	}
 	if r.Method == "code" {
 		how = fmt.Sprintf("by reading the code of the front page, which names %d hosts. It says &ldquo;at least&rdquo;: a tracker that a script adds later, cookies and fingerprinting are not seen", r.Reqs)

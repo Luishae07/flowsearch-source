@@ -3,7 +3,7 @@ package main
 import "strings"
 
 // The styles of NOVA (nova.go). § becomes "html body " so the rules win over the older styles.
-var novaCSS = strings.ReplaceAll(novaRaw, "§", "html body ")
+var novaCSS = strings.ReplaceAll(novaRaw, "§", "html body ") + leoCSS
 
 const novaRaw = `
 /* ---------- tokens: light by default, dark by system or by the theme button ---------- */

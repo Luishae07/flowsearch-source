@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"time"
 )
@@ -18,7 +19,22 @@ const botsHTML = `<style>
 .bx{max-width:820px}.bx .hero{text-align:center;padding:26px 0 6px}.bx .hero h1{font-size:clamp(34px,8vw,56px);margin:0;letter-spacing:-.03em;background:linear-gradient(90deg,#8ab4f8,#c58af8,#f28bc5);-webkit-background-clip:text;background-clip:text;color:transparent}
 .bx .trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:20px 0}
 .bx .trio a{display:block;padding:20px;border:1px solid var(--line);border-radius:18px;text-decoration:none;color:inherit;text-align:center;transition:transform .2s,border-color .2s}.bx .trio a:hover{transform:translateY(-4px);border-color:var(--acc)}
-.bx .trio span{display:block;font-size:46px;line-height:1.2}.bx .trio b{display:block;overflow-wrap:anywhere}.bx .trio small{opacity:.7}
+.bx .trio span{display:block;font-size:46px;line-height:1.2}.bx td,.bx th{padding:4px 10px 4px 0;vertical-align:top}.bx tr+tr td{border-top:1px solid var(--line)}
+.bx .ids{display:flex;gap:14px;overflow-x:auto;padding:14px 2px 18px;scroll-snap-type:x mandatory}
+.bx .id{flex:0 0 210px;scroll-snap-align:center;border-radius:20px;padding:22px 18px;text-align:center;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:linear-gradient(165deg,color-mix(in srgb,var(--c) 28%,transparent),transparent 70%);transition:transform .25s,box-shadow .25s;animation:idin .7s cubic-bezier(.2,.9,.2,1) both}
+.bx .id:nth-child(2){animation-delay:.1s}.bx .id:nth-child(3){animation-delay:.2s}.bx .id:nth-child(4){animation-delay:.3s}.bx .id:nth-child(5){animation-delay:.4s}
+.bx .id:hover{transform:translateY(-8px) rotate(-1.5deg);box-shadow:0 20px 40px -18px var(--c)}
+.bx .id .face{display:block;font-size:58px;line-height:1.1;animation:bob 2.8s ease-in-out infinite alternate}.bx .id:hover .face{animation-duration:.5s}
+.bx .id b{display:block;font-size:20px;margin-top:6px}.bx .id i{display:block;font-style:normal;font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.65}
+.bx .id strong{display:block;font-size:40px;line-height:1.15;margin-top:12px;color:var(--c)}.bx .id small{display:block;opacity:.7}.bx .id q{display:block;margin-top:12px;font-size:13px;font-style:italic;opacity:.85}
+@keyframes idin{from{opacity:0;transform:translateY(30px)}}@keyframes bob{to{transform:translateY(-7px) rotate(5deg)}}
+@media (prefers-reduced-motion:reduce){.bx .id,.bx .id .face{animation:none}}
+.bx .news{overflow:hidden;white-space:nowrap;border-block:1px solid var(--line);margin:18px 0 4px;padding:10px 0;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.bx .news>div{display:inline-block;animation:run 45s linear infinite}.bx .news:hover>div{animation-play-state:paused}.bx .news a{margin-right:28px;text-decoration:none;color:inherit}@keyframes run{to{transform:translateX(-50%)}}
+.bx .eom{display:flex;gap:18px;align-items:center;border-radius:20px;padding:20px 24px;margin:6px 0 16px;border:2px solid #ffd166;background:linear-gradient(110deg,#ffd16630,transparent 55%,#ffd16618);background-size:200% 100%;animation:shine 5s linear infinite alternate}
+.bx .eom span{font-size:56px;animation:bob 2s ease-in-out infinite alternate}.bx .eom small{display:block;letter-spacing:.16em;text-transform:uppercase;opacity:.7}.bx .eom b{font-size:24px}.bx .eom p{margin:4px 0 0}@keyframes shine{to{background-position:100% 0}}
+@media (prefers-reduced-motion:reduce){.bx .news>div,.bx .eom,.bx .eom span{animation:none}}
+html{scroll-behavior:smooth}.bx section:target{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}.bx .trio b{display:block;overflow-wrap:anywhere}.bx .trio small{opacity:.7}
 .bx section{border:1px solid var(--line);border-radius:18px;padding:6px 22px 14px;margin:16px 0;scroll-margin-top:14px}
 .bx #check{border:2px solid var(--acc);padding-top:12px}
 .bx pre{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1117;color:#d7e3f4;border-radius:12px;padding:14px 74px 14px 14px;font-size:13px;line-height:1.55}
@@ -31,7 +47,18 @@ const botsHTML = `<style>
 <a href="#crawler"><span>🕷️</span><b>MySearchBot</b><small>reads pages for the search</small></a>
 <a href="#shot"><span>📸</span><b>FlowsearchShot</b><small>takes a small preview picture</small></a>
 <a href="#sniffer"><span>🐽</span><b>TrackerSniffer</b><small>counts a site's trackers</small></a>
+<a href="#whisperer"><span>🤫</span><b>RobotsWhisperer</b><small>reads your robots.txt</small></a>
+<a href="#scout"><span>🔭</span><b>SitemapScout</b><small>reads your sitemaps</small></a>
 </div>
+{live}
+<section style="overflow-x:auto"><h2>At a glance</h2><table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.9;text-align:left">
+<tr style="border-bottom:1px solid var(--line)"><th>Robot</th><th>When it comes</th><th>From</th><th>robots.txt name to block</th></tr>
+<tr><td>🕷️ MySearchBot</td><td>crawling for the search</td><td>Scrapy Cloud</td><td><code>MySearchBot</code></td></tr>
+<tr><td>📸 FlowsearchShot</td><td>a preview picture is wanted</td><td>🇺🇸 / 🇨🇭 VPN</td><td><code>FlowsearchShot</code></td></tr>
+<tr><td>🐽 TrackerSniffer</td><td>a privacy score is measured</td><td>🇺🇸 + 🇵🇱 VPN</td><td><code>FlowsearchTrackerSniffer</code></td></tr>
+<tr><td>🤫 RobotsWhisperer</td><td>only when an owner presses "Scan now"</td><td>🇨🇭 VPN</td><td>reads robots.txt itself</td></tr>
+<tr><td>🔭 SitemapScout</td><td>only when an owner presses "Scan now"</td><td>🇨🇭 VPN</td><td>asked for by the owner</td></tr>
+</table></section>
 <div class=tags style="justify-content:center"><i>✅ obeys robots.txt</i><i>🚫 solves no captchas</i><i>🧼 forgets cookies after each page</i><i>📖 open source</i></div>
 
 <section id=check>
@@ -52,14 +79,20 @@ Disallow: /</pre></section>
 
 <section id=shot><h2>📸 FlowsearchShot</h2>
 <p>Takes one small preview picture of a page (at most 720 pixels wide), shown in our search results and on <a href="/screenshots">/screenshots</a>.</p>
-<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0 FlowsearchShot/1.0 (+https://flowsearch.org/bots)</pre>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchShot/1.0 (+https://flowsearch.org/bots)</pre>
 <p>For our German pages it calls itself <code>FlowsearchShot-CH</code>.</p></section>
 
 <section id=sniffer><h2>🐽 FlowsearchTrackerSniffer</h2>
 <p>Opens a website's front page and notes which other servers it loads things from, to give the site a <a href="/privacy">privacy grade</a>. It reads no personal data, fills in nothing and keeps no copy of the page.</p>
-<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0 FlowsearchTrackerSniffer/1.0 (+https://flowsearch.org/bots)</pre>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer/1.0 (+https://flowsearch.org/bots)</pre>
 <p>Its Polish cousin, who looks at the page as a visitor from the EU:</p>
-<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0 FlowsearchTrackerSniffer-PL/1.0 (Weszyciel; Pierogi-powered; +https://flowsearch.org/bots)</pre></section>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer-PL/1.0 (Weszyciel; Pierogi-powered; +https://flowsearch.org/bots)</pre></section>
+
+<section id=whisperer><h2>🤫 FlowsearchRobotsWhisperer</h2><p>Reads a website's <code>robots.txt</code>, only when its owner presses "Scan now" in our <a href="/webmaster">webmaster tools</a>, through the Swiss exit of Proton VPN.</p>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (compatible; FlowsearchRobotsWhisperer/1.0; +https://flowsearch.org/bots)</pre></section>
+
+<section id=scout><h2>🔭 FlowsearchSitemapScout</h2><p>Reads a website's sitemaps, and only when its owner presses "Scan now" in our <a href="/webmaster">webmaster tools</a>. It comes through the Swiss exit of Proton VPN.</p>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (compatible; FlowsearchSitemapScout/1.0; +https://flowsearch.org/bots)</pre></section>
 
 <section><h2>How the two browsers behave</h2>
 <ul>
@@ -76,13 +109,76 @@ Disallow: /</pre></section>
 <pre>User-agent: FlowsearchShot
 Disallow: /</pre>
 <p>That stops <b>both</b>. To stop only the privacy grade, use <code>User-agent: FlowsearchTrackerSniffer</code> instead.</p>
-<p>No pictures at all can also be said on the page itself, with <code>noimageindex</code> or <code>noarchive</code> in a robots meta tag. Pictures already taken can be removed in the <a href="/webmaster">webmaster tools</a>, or write to the address in the <a href="/impressum.txt">Impressum</a>.</p></section>
-</main><script>document.querySelectorAll('.bx pre').forEach(p=>{const t=p.textContent,b=document.createElement('button');b.type='button';b.textContent='Copy';b.onclick=()=>navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'});p.append(b)})</script>`
+<p>No pictures at all can also be said on the page itself, with <code>noimageindex</code> or <code>nosnippet</code> in a robots meta tag. Pictures already taken can be removed in the <a href="/webmaster">webmaster tools</a>, or write to the address in the <a href="/impressum.txt">Impressum</a>.</p></section>
+</main><script>document.querySelectorAll('.bx pre').forEach(p=>{const t=p.textContent,b=document.createElement('button');b.type='button';b.textContent='Copy';b.onclick=()=>navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied'});p.append(b)});document.querySelectorAll('.bx strong[data-n]').forEach(e=>{const to=+e.dataset.n,t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/1400);e.textContent=Math.round(to*(1-Math.pow(1-k,3))).toLocaleString('en-US');if(k<1)requestAnimationFrame(f)})(t0)})</script>`
 
-// botsAddresses: the VPN exits as the screenshot workers last saw them (darkshot/worker.py writes the files).
+// botsLive: what the robots have really been doing, as ID cards with one number each.
+func botsLive() string {
+	st := statsJSON()
+	shots := 0
+	for _, e := range shotList() {
+		if time.Since(e.At) < 24*time.Hour {
+			shots++
+		}
+	}
+	sniffed := 0
+	trLoad()
+	grdMu.RLock()
+	for _, r := range trRatings {
+		if time.Since(time.Unix(r.At, 0)) < 24*time.Hour {
+			sniffed++
+		}
+	}
+	grdMu.RUnlock()
+	scans := 0
+	if list, err := os.ReadDir(scanDir); err == nil {
+		for _, f := range list {
+			if i, err := f.Info(); err == nil && time.Since(i.ModTime()) < 24*time.Hour {
+				scans++
+			}
+		}
+	}
+	var b strings.Builder
+	// the pig's latest finds, as a running line
+	var latest []*trackRating
+	grdMu.RLock()
+	for _, r := range trRatings {
+		if time.Since(time.Unix(r.At, 0)) < time.Hour && !adultHost(r.Site) {
+			latest = append(latest, r)
+		}
+	}
+	grdMu.RUnlock()
+	sort.Slice(latest, func(i, j int) bool { return latest[i].At > latest[j].At })
+	if len(latest) > 14 {
+		latest = latest[:14]
+	}
+	if len(latest) > 0 {
+		var line strings.Builder
+		for _, r := range latest {
+			n := trOut10(r.Score)
+			fmt.Fprintf(&line, `<a href="/site/%s#privacy">🐽 %s <b style="color:%s">%d/10</b></a>`, html.EscapeString(r.Site), html.EscapeString(r.Site), trColor10(n), n)
+		}
+		b.WriteString(`<div class=news aria-label="Latest sniffed websites"><div>` + line.String() + line.String() + `</div></div>`)
+	}
+	b.WriteString(`<div class=ids>`)
+	card := func(colour, icon, name, job, quote, label string, n int) {
+		fmt.Fprintf(&b, `<div class=id style="--c:%s"><span class=face>%s</span><b>%s</b><i>%s</i><strong data-n="%d">%s</strong><small>%s</small><q>%s</q></div>`, colour, icon, name, job, n, commas(n), label, quote)
+	}
+	pages, _ := st["pages"].(int)
+	card("#8ab4f8", "🕷️", "Spider", "Head of Reading", "I have read things you would not believe.", "pages in the index", pages)
+	card("#c58af8", "📸", "Shot", "Staff Photographer", "Hold still. Dark mode on.", "pictures in 24 hours", shots)
+	card("#f28bc5", "🐽", "Sniffer", "Chief Nose", "I smell… eleven trackers.", "websites sniffed in 24 hours", sniffed)
+	card("#ffd166", "🤫", "Whisperer", "Rule Listener", "Tell me your rules. Quietly.", "websites scanned in 24 hours", scans)
+	card("#5eead4", "🔭", "Scout", "Map Explorer", "There is a page over that hill.", "websites scanned in 24 hours", scans)
+	b.WriteString(`</div>`)
+	b.WriteString(`<div class=eom><span>🏆</span><div><small>Employee of the month</small><b>The Sniffer 🐽</b><p>For sniffing ` + commas(sniffed) + ` websites in one day without a single complaint about the smell.</p></div></div>`)
+	return b.String()
+}
+
+// botsAddresses:the VPN exits as the screenshot workers last saw them (darkshot/worker.py writes the files).
 func botsAddresses() string {
 	var b strings.Builder
-	for _, e := range []struct{ file, who string }{{"us", "FlowsearchShot and FlowsearchTrackerSniffer"}, {"ch", "FlowsearchShot-CH (German pages)"}, {"eu", "FlowsearchTrackerSniffer (the grade seen from the EU)"}} {
+	for _, e := range []struct{ file, who string }{{"us", "FlowsearchShot and FlowsearchTrackerSniffer"}, {"ch", "FlowsearchShot-CH (German pages), FlowsearchRobotsWhisperer and FlowsearchSitemapScout"}, {"eu", "FlowsearchTrackerSniffer (the grade seen from the EU)"}} {
 		path := fsData + "/darkshots/exit-" + e.file + ".txt"
 		raw, err := os.ReadFile(path)
 		info, err2 := os.Stat(path)
@@ -102,7 +198,7 @@ func botsAddresses() string {
 // botsCheck: the answer for a pasted log line, from the name in it and the addresses that were ours.
 func botsCheck(line string) string {
 	low := strings.ToLower(line)
-	browser := strings.Contains(low, "flowsearchshot") || strings.Contains(low, "flowsearchtrackersniffer")
+	browser := strings.Contains(low, "flowsearchshot") || strings.Contains(low, "flowsearchtrackersniffer") || strings.Contains(low, "flowsearchsitemapscout") || strings.Contains(low, "flowsearchrobotswhisperer")
 	crawler := strings.Contains(low, "mysearchbot")
 	var past map[string]struct {
 		First int64 `json:"first"`
@@ -173,7 +269,7 @@ func init() {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		out := strings.Replace(botsHTML, "%s", botsAddresses(), 1)
-		fmt.Fprint(w, page("Was that us? - Flowsearch", "", strings.Replace(out, "{answer}", answer, 1)))
+		fmt.Fprint(w, page("Was that us? - Flowsearch", "", strings.Replace(strings.Replace(out, "{live}", botsLive(), 1), "{answer}", answer, 1)))
 	}
 	http.HandleFunc("/bots", show)
 	http.HandleFunc("/bot", show)

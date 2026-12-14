@@ -83,7 +83,7 @@ func earthCreate(name, pw, ih string) error {
 	}
 	salt := make([]byte, 16)
 	rand.Read(salt)
-	b, _ := json.Marshal(acctRec{U: name, S: base64.RawStdEncoding.EncodeToString(salt), H: base64.RawStdEncoding.EncodeToString(pbkdf2([]byte(pw), salt, pbkdfRounds)), T: time.Now().Unix(), I: ih})
+	b, _ := json.Marshal(acctRec{U: name, S: base64.RawStdEncoding.EncodeToString(salt), H: newPasswordHash(pw, salt), T: time.Now().Unix(), I: ih})
 	f, err := os.OpenFile(earthAcctFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
@@ -95,13 +95,11 @@ func earthCreate(name, pw, ih string) error {
 
 func earthCheck(name, pw string) (string, bool) {
 	a := earthFind(name)
-	salt, want := make([]byte, 16), make([]byte, 32)
-	if a != nil {
-		salt, _ = base64.RawStdEncoding.DecodeString(a.S)
-		want, _ = base64.RawStdEncoding.DecodeString(a.H)
+	if a == nil {
+		passwordOK(false, pw, "", "")
+		return "", false
 	}
-	got := pbkdf2([]byte(pw), salt, pbkdfRounds) // computed even for an unknown name, so the time does not give it away
-	if a != nil && subtle.ConstantTimeCompare(got, want) == 1 {
+	if passwordOK(true, pw, a.S, a.H) {
 		return a.U, true
 	}
 	return "", false

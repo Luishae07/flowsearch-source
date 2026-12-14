@@ -220,11 +220,10 @@ func remoteUnknown(urls []string) map[string]bool {
 	if len(ask) == 0 {
 		return out
 	}
-	body, _ := json.Marshal(ask)
-	var data []byte
+	var fresh map[string]bool
 	var err error
 	for try := 1; try <= 3; try++ { // a refused or failed answer is NOT "all new": wait and ask again, instead of opening every post and hammering the ingest
-		if data, err = remotePost("/api/forum/known", body, false); err == nil {
+		if fresh, err = askKnown(ask); err == nil { // one request for all workers (knownbatch.go)
 			break
 		}
 		log.Printf("known: %v; waiting 60 seconds (try %d of 3)", err, try)
@@ -234,17 +233,10 @@ func remoteUnknown(urls []string) map[string]bool {
 		log.Printf("known: giving up on this page for now: %v", err) // nothing is marked as known, so the next pass asks again
 		return out
 	}
-	var r struct {
-		New []string `json:"new"`
-	}
-	json.Unmarshal(data, &r)
-	isNew := map[string]bool{}
-	for _, u := range r.New {
-		out[u] = true
-		isNew[u] = true
-	}
-	for _, u := range ask {
-		if !isNew[u] {
+	for _, u := range ask { // the answer is for everybody's addresses: only ours are picked out
+		if fresh[u] {
+			out[u] = true
+		} else {
 			knownAdd(u)
 		}
 	}

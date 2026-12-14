@@ -68,7 +68,7 @@ for back in range(0, 9):
             add(row, g["dimensions"]["edgeResponseStatus"], g["count"])
         days[day] = row
 
-NAMES = set()  # words that look like parts of a person's name are not shown: list your own here
+NAMES = {"danny", "jones", "lior", "steinberg"}  # words that look like parts of a person's name are not shown
 FILLER = {"site", "com", "org", "net", "edu", "www", "http", "https", "the", "and", "for", "with"}
 
 

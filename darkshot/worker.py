@@ -1,5 +1,7 @@
 """Takes the screenshots the web server asks for: each <job>.url in the queue gets a <job>.png or a <job>.err.
-One at a time, the same website at most once a minute. One caged browser (darkshot.sh --serve) stays running."""
+Never two pages of one website side by side. One caged browser (darkshot.sh --serve) stays running."""
+import contextlib
+import fcntl
 import json
 import os
 import select
@@ -24,10 +26,7 @@ def host_of(url):
 
 
 def too_soon(url):
-    try:
-        return time.time() - os.path.getmtime(os.path.join(LAST, host_of(url))) < 61
-    except OSError:
-        return False
+    return False  # no waiting between visits of one website (never two at once though: one of each in a batch)
 
 
 def waiting():
@@ -42,7 +41,8 @@ def waiting():
                 jobs.append((age, path))
         except OSError:
             pass
-    return [path for _, path in sorted(jobs, reverse=True)]
+    # a person is waiting for the ones named "0-…" (the "Sniff again" button): they go first, then the oldest
+    return [path for _, path in sorted(jobs, key=lambda j: (os.path.basename(j[1]).startswith("0-"), j[0]), reverse=True)]
 
 
 def stop():
@@ -52,6 +52,15 @@ def stop():
         cage.kill()
         cage.wait()
     cage = None
+
+
+@contextlib.contextmanager
+def my_turn():
+    """Only one country's tunnel is up at a time: wait for the turn, switch to this worker's country, work."""
+    with open("/run/flowsearch-vpn.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run([os.path.join(HERE, "vpn.sh")] + ([PLACE] if PLACE else []), capture_output=True, timeout=40)
+        yield
 
 
 def note_exit():
@@ -121,7 +130,8 @@ def ask(urls):
 
 os.makedirs(QUEUE, exist_ok=True)
 os.makedirs(LAST, exist_ok=True)
-note_exit()
+with my_turn():
+    note_exit()
 used = time.time()
 while True:
     if PLACE and cage and time.time() - used > (600 if PLACE.startswith("grade") else 120):
@@ -141,11 +151,16 @@ while True:
         with open(os.path.join(LAST, host_of(url)), "w"):
             pass
         batch.append((job, url))
-        if len(batch) == (8 if PLACE.startswith("grade") else TABS):
+        if len(batch) == (10 if PLACE.startswith("grade") else TABS):
             break
+    # somebody is waiting for a "0-…" one: those alone, so that the batch is as quick as its slowest page (not the bulk ones' pages)
+    if any(os.path.basename(job).startswith("0-") for job, _ in batch):
+        batch = [(job, url) for job, url in batch if os.path.basename(job).startswith("0-")]
     if batch:
         started = time.time()
-        for (job, url), result in zip(batch, ask([url for _, url in batch])):
+        with my_turn():
+            results = ask([url for _, url in batch])
+        for (job, url), result in zip(batch, results):
             try:
                 if isinstance(result, bytes):
                     with open(job[:-4] + ".png.new", "wb") as f:

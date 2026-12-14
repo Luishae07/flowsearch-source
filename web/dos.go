@@ -9,10 +9,15 @@ import (
 	"net/http"
 )
 
+// homeTopBlur: on the home page too the top bar stays at the top, frosted, with the page blurred as it passes underneath.
+const homeTopBlur = `<style>html body .nv-homehead{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--nv-bg) 60%,transparent);border-bottom:1px solid var(--nv-line);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5)}</style>`
+
 // dosBox: the small window on the home page.
 const dosBox = `<div style="width:340px;max-width:100%;margin:18px auto 4px;text-align:center"><div style="font-weight:600;margin-bottom:6px">This is MS-DOS 4</div>` +
-	`<iframe src="/dos/?v=5" title="This is MS-DOS 4" loading=lazy style="width:100%;aspect-ratio:16/10;border:1px solid #8886;border-radius:10px;background:#000;display:block"></iframe>` +
-	`<small style="color:var(--dim)">click it and type · <a href="/dos/about">credits</a></small></div>`
+	// switched off until clicked: running, the computer keeps a processor core busy
+	`<button type=button id=dosgo style="width:100%;aspect-ratio:16/10;border:1px solid #8886;border-radius:10px;background:#000;color:#aaa;font:15px monospace;cursor:pointer;display:block">C:\&gt; click to switch on_</button>` +
+	`<small style="color:var(--dim)">click it and type · <a href="/dos/about">credits</a></small></div>` +
+	`<script>document.getElementById('dosgo').onclick=function(){var f=document.createElement('iframe');f.src='/dos/?v=7';f.title='This is MS-DOS 4';f.style.cssText=this.style.cssText;this.replaceWith(f);f.focus()}</script>`
 
 const dosPage = `<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>This is MS-DOS 4</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#aaa;font:14px monospace}#s{position:absolute;left:0;top:0;transform-origin:0 0;width:max-content}#s>div{white-space:pre;font:14px/16px monospace}#s>canvas{display:none;image-rendering:pixelated}</style>
@@ -22,8 +27,12 @@ const dosPage = `<!doctype html><html lang=en><meta charset=utf-8><meta name=vie
 const box=document.getElementById('s');
 const fit=()=>{const k=Math.min(innerWidth/(box.offsetWidth||640),innerHeight/(box.offsetHeight||400));box.style.transform='scale('+k+')'};
 new ResizeObserver(fit).observe(box);addEventListener('resize',fit);
-new V86({wasm_path:'/dos/v86.wasm',memory_size:32<<20,hda:{url:'/dos/games.img?v=2',async:true,fixed_chunk_size:1<<20,size:41803776},boot_order:0x321,vga_memory_size:2<<20,screen_container:box,bios:{url:'/dos/seabios.bin'},vga_bios:{url:'/dos/vgabios.bin'},fda:{url:'/dos/msdos4.img?v=4'},autostart:true,disable_mouse:true,disable_speaker:true});
+const pc=new V86({wasm_path:'/dos/v86.wasm',memory_size:16<<20,hda:{url:'/dos/games.img?v=2',async:true,fixed_chunk_size:1<<20,size:41803776},boot_order:0x321,vga_memory_size:2<<20,screen_container:box,bios:{url:'/dos/seabios.bin'},vga_bios:{url:'/dos/vgabios.bin'},fda:{url:'/dos/msdos4.img?v=4'},autostart:true,disable_mouse:true,disable_speaker:true});
 addEventListener('pointerdown',()=>focus());
+// DOS waits for a key by asking over and over, which keeps a processor core busy for nothing: so the computer is paused when nobody
+// has touched it for a while (long enough at first to finish starting), and runs on from the same spot at a touch or a key
+let nap=setTimeout(()=>pc.stop(),30000);
+for(const e of ['pointerdown','pointermove','keydown','keyup','wheel','touchstart'])addEventListener(e,()=>{pc.run();clearTimeout(nap);nap=setTimeout(()=>pc.stop(),15000)},{passive:true});
 </script>`
 
 const dosAbout = `<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MS-DOS 4 on Flowsearch: credits</title><body style="max-width:640px;margin:40px auto;padding:0 16px;font:16px/1.5 sans-serif">

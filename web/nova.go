@@ -86,7 +86,7 @@ func novaFooter() string {
 		`<div><b>Build with it</b><a href=/developers>API</a><a href=/data>Data dumps</a><a href=https://mcp.flowsearch.org>MCP server</a><a href=https://github.com/Luishae07/flowsearch-source>Source code</a><a href=/account>API keys</a></div>` +
 		`<div><b>Site owners</b><a href=/rules>Block / boost sites</a><a href=/opencrawling>Add your site</a><a href=/webmaster>Webmaster tools</a><a href=/webmaster/remove>Remove personal info</a></div>` +
 		`<div><b>Legal</b><a href=/privacy>Privacy</a><a href=/terms>Terms</a><a href=/impressum.txt>Impressum</a><a href=/settings>Settings</a><a href="/de?set=1" rel=nofollow>Deutsch</a></div>` +
-		`</div><p class=nv-fbase>Open source under the AGPL-3.0</p></footer>`
+		`</div><p class=nv-fbase>Open source under the AGPL-3.0 · ` + humanN(visitsNow()) + ` visits</p></footer>` + termsGateJS
 }
 
 // novaPalette: the quick menu (Ctrl+K): a box that filters a list of places and actions.
@@ -150,6 +150,7 @@ func novaHome(r *http.Request, withDVD bool) string {
 
 	// hero
 	b.WriteString(`<section class=nv-hero><p class=nv-greet id=nvgreet></p><p class=nv-eyebrow><i></i>` + tr("Independent · open source · no tracking", "Unabhängig · Open Source · kein Tracking") + `</p>`)
+	b.WriteString(`<div class=nv-leo aria-hidden=true>` + leoSVG + `</div>`)
 	b.WriteString(`<h1>` + tr("Search the web <em>(and forums)</em>", "Durchsuche das Web <em>(und Foren)</em>") + `</h1>`)
 	b.WriteString(`<p class=nv-lead>` + tr("Its own crawler and index, forum discussions, website screenshots and a free API. No ads and no profiles.", "Eigener Crawler und Index, Forendiskussionen, Website-Screenshots und eine freie API. Keine Werbung, keine Profile.") + `</p>`)
 	b.WriteString(`<div class=nv-modes id=nvmodes role=tablist aria-label="Search in">` +
@@ -162,7 +163,7 @@ func novaHome(r *http.Request, withDVD bool) string {
 		`<button type=button role=tab data-m=webcams>` + tr("Public cameras", "Öffentliche Kameras") + `</button></div>`)
 	b.WriteString(novaSearch("", tr("Search the web", "Im Web suchen"), "", true, true))
 	b.WriteString(`<div class=nv-recent id=nvrecent></div>`)
-	b.WriteString(`<p class=nv-hint>` + tr("Press", "Drücke") + ` <kbd>/</kbd> ` + tr("to search, ", "zum Suchen, ") + `<kbd>Ctrl</kbd> <kbd>K</kbd> ` + tr("for the quick menu", "für das Schnellmenü") + `</p>` + dosBox + `<a href="https://mesh.flowsearch.org" style="display:block;max-width:560px;margin:18px auto 0;padding:16px 20px;border:1px solid var(--nv-line);border-radius:18px;background:var(--nv-surface);color:inherit;text-decoration:none;text-align:left"><b style="display:block;font-size:17px">🌍 Flowsearch Mesh →</b><span style="display:block;margin-top:6px;font-size:14.5px;line-height:1.55;color:var(--nv-dim)">` +
+	b.WriteString(`<p class=nv-hint>` + tr("Press", "Drücke") + ` <kbd>/</kbd> ` + tr("to search, ", "zum Suchen, ") + `<kbd>Ctrl</kbd> <kbd>K</kbd> ` + tr("for the quick menu", "für das Schnellmenü") + `</p>` + homeTopBlur + dosBox + `<a href="https://mesh.flowsearch.org" style="display:block;max-width:560px;margin:18px auto 0;padding:16px 20px;border:1px solid var(--nv-line);border-radius:18px;background:var(--nv-surface);color:inherit;text-decoration:none;text-align:left"><b style="display:block;font-size:17px">🌍 Flowsearch Mesh →</b><span style="display:block;margin-top:6px;font-size:14.5px;line-height:1.55;color:var(--nv-dim)">` +
 		tr("Real 3D photo scans of cities, right in your browser: fly over Berlin, New York, Vienna, Zürich, Hamburg and more, look at houses and streets from any side, take a walk or try the flight simulator. Nothing to install.",
 			"Echte 3D-Fotoscans von Städten, direkt im Browser: über Berlin, New York, Wien, Zürich, Hamburg und mehr fliegen, Häuser und Straßen von allen Seiten ansehen, spazieren gehen oder den Flugsimulator ausprobieren. Nichts zu installieren.") +
 		`</span></a><a href="https://flight.flowsearch.org" style="display:block;max-width:560px;margin:10px auto 0;padding:16px 20px;border:1px solid var(--nv-line);border-radius:18px;background:var(--nv-surface);color:inherit;text-decoration:none;text-align:left"><b style="display:block;font-size:17px">✈️ Flowsearch Flight →</b><span style="display:block;margin-top:6px;font-size:14.5px;line-height:1.55;color:var(--nv-dim)">` +
@@ -171,9 +172,10 @@ func novaHome(r *http.Request, withDVD bool) string {
 		`</span></a></section>`)
 
 	// numbers
-	b.WriteString(fmt.Sprintf(`<section class=nv-nums aria-label="Numbers"><div><b id=nx-pages data-n="%d" title="%s">%s</b><span>%s</span></div><div><b id=nx-sites data-n="%d" title="%s">%s</b><span>%s</span></div><div><b id=nx-posts data-n="%d" title="%s">%s</b><span>%s</span></div><div><b id=nx-pm data-n="%s">%s</b><span>%s</span></div></section>`,
+	b.WriteString(fmt.Sprintf(`<section class=nv-nums aria-label="Numbers"><div><b id=nx-pages data-n="%d" title="%s">%s</b><span>%s</span></div><div><b id=nx-sites data-n="%d" title="%s">%s</b><span>%s</span></div><div><b id=nx-posts data-n="%d" title="%s">%s</b><span>%s</span></div><div><b id=nx-pm data-n="%s">%s</b><span>%s</span></div><div><b id=nx-visits data-n="%d" title="%s">%s</b><span>%s</span></div></section>`,
 		pages, commas(pages), humanN(pages), tr("pages", "Seiten"), sites, commas(sites), humanN(sites), tr("websites", "Websites"),
-		fs["total"], commas(fs["total"]), humanN(fs["total"]), tr("forum posts", "Forenbeiträge"), html.EscapeString(perMin), html.EscapeString(perMin), tr("pages a minute", "Seiten pro Minute")))
+		fs["total"], commas(fs["total"]), humanN(fs["total"]), tr("forum posts", "Forenbeiträge"), html.EscapeString(perMin), html.EscapeString(perMin), tr("pages a minute", "Seiten pro Minute"),
+		visitsNow(), commas(visitsNow()), humanN(visitsNow()), tr("visits", "Besuche")))
 
 	// tiles
 	b.WriteString(`<section class=nv-tiles>`)

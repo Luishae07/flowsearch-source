@@ -7,7 +7,15 @@ cage() { # cage <unit name> <longest life in seconds> <argument for darkshot.py>
   ns=darkshot
   [ "$place" = de ] && ns=darkshot_ch
   [ "$place" = grade-eu ] && ns=darkshot_eu
-  systemd-run --unit="$1" -E DARKSHOT_FORMAT="${4:-png}" -E DARKSHOT_PLACE="$place" --quiet --pipe --wait --collect \
+  # this connection's own addresses (looked up now, outside the VPN): a page that shows them gets no picture
+  mine="$(curl -4 -s -m 10 https://ipinfo.io/ip || true) $(curl -6 -s -m 10 https://v6.ipinfo.io/ip 2>/dev/null || true)"
+  # kept in a file only root can read: if the lookup fails next time, the last known addresses are used
+  ipfile=/media/data/mysearch/darkshots/home-ip.txt
+  case $mine in
+    [0-9]*.*) (umask 077; echo "$mine" > $ipfile) ;;
+    *) mine=$(cat $ipfile 2>/dev/null || true) ;;
+  esac
+  systemd-run --unit="$1" -E DARKSHOT_FORMAT="${4:-png}" -E DARKSHOT_PLACE="$place" -E DARKSHOT_MINE="$mine" --quiet --pipe --wait --collect \
     -p DynamicUser=yes -p RuntimeDirectory="$1" -E HOME="/run/$1" -E TMPDIR="/run/$1" \
     -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes -p PrivateDevices=yes -p NoNewPrivileges=yes \
     -p TemporaryFileSystem="/srv /media" -p BindReadOnlyPaths="$here /media/data/mysearch/darkshots/addons /media/data/mysearch/shot-optout-hosts.txt" \

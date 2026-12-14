@@ -454,6 +454,9 @@ func runWith(q string, page, per int, de bool, kind string) answer {
 		r.Text = r.full()
 		a.Results = append(a.Results, result{URL: r.URL, Title: firstNonEmpty(r.Title, r.URL), Host: h.d.Host, Description: cleanSnippet(r.Description), Snippet: cleanSnippet(snippetOf(r, terms)), Source: r.Source})
 	}
+	if kind == "" {
+		a.Results = navigate(q, de, page, a.Results) // navigate.go
+	}
 	var words []string
 	site := ""
 	for _, f := range strings.Fields(q) {
@@ -1378,6 +1381,7 @@ func main() {
 	}
 	ix = newIndexClient() // the index is already loaded in the index service: nothing to wait for here
 	registerWebmaster()
+	registerVisits()
 	registerBrowse()
 	registerNotify()
 	go rateKeeper()
@@ -1413,6 +1417,12 @@ func main() {
 	seedNewsIfEmpty()
 	favicon := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
+		// the icon is a globe drawn from Natural Earth (public domain), made by /media/data/flight/icon/make_icon.py; the old drawing below stays as the fallback
+		if b, err := os.ReadFile(fsData + "/favicon.svg"); err == nil {
+			w.Header().Set("Cache-Control", "public, max-age=86400")
+			w.Write(b)
+			return
+		}
 		fmt.Fprint(w, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff5e62"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#10131b"/><g transform="translate(8 8) scale(1.5)" fill="none" stroke="url(#g)" stroke-linecap="round"><circle cx="14" cy="14" r="9" stroke-width="3.2"/><path d="M8.6 14c1.9-3.2 3.7-3.2 5.4 0s3.5 3.2 5.4 0" stroke-width="2.4"/><path d="M21 21l7 7" stroke-width="3.6"/></g></svg>`)
 	}
 	http.HandleFunc("/opensearch.xml", func(w http.ResponseWriter, r *http.Request) {

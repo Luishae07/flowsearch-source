@@ -96,6 +96,12 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	// a website we have nothing about has no page: 404, so that made-up names do not look real to robots and search engines
+	trLoad()
+	if adultHost(host) || pages == 0 && shotAt == "" && trGet(trackSite(host)) == nil {
+		notFound(w, r)
+		return
+	}
 	ids, _ := ix.HostDocPage(host, 0, 24)
 	var listed []record
 	own, front := "", ""
@@ -128,7 +134,7 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 	if about := cmp.Or(front, own); about != "" {
 		fmt.Fprintf(&b, `<p class=s2-own>%s</p>`, html.EscapeString(clip(about, 300)))
 	}
-	fmt.Fprintf(&b, `<div class=s2-btns><a href="https://%s" target=_blank rel="noopener noreferrer">↗ Open it</a><button type=button id=rt data-h="%s">⟳ New screenshot</button><a href="https://web.archive.org/web/*/%s" target=_blank rel="noopener noreferrer">🕰 Old versions</a><a href="/compare?a=%s">⇆ Compare</a></div></div></div>`, h, h, h, url.QueryEscape(host))
+	fmt.Fprintf(&b, `<div class=s2-btns><a href="https://%s" target=_blank rel="noopener noreferrer">↗ Open it</a><button type=button id=rt data-h="%s">⟳ New screenshot</button><a href="https://web.archive.org/web/*/%s" target=_blank rel="noopener noreferrer">🕰 Old versions</a><a href="/compare?a=%s">⇆ Compare</a>%s</div></div></div>`, h, h, h, url.QueryEscape(host), sniffButton(h))
 	rating := "–"
 	trLoad()
 	if site := trackSite(host); site != "" {
@@ -168,7 +174,7 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 		}
 		b.WriteString(`</div>`)
 	}
-	b.WriteString(siteJS)
+	b.WriteString(siteJS + sniffJS) // sniffJS: resniff.go
 	// what search engines and link previews show: its own title, description, address and picture
 	desc := fmt.Sprintf("%s: %s pages known, with a privacy score and links.", host, commas(pages))
 	if about := cmp.Or(front, own); about != "" {

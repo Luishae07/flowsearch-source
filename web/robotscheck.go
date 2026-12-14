@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"html"
-	mrand "math/rand"
 	"net/url"
 	"strconv"
 	"strings"
@@ -184,7 +183,7 @@ func robotsView(site, test, csrf string) string {
 	sc := loadScan(site)
 	if sc == nil {
 		return `<h1>robots.txt</h1><p class=lead>The file at <code>` + html.EscapeString(site) + `/robots.txt</code>, read the way the Flowsearch crawler (MySearchBot) reads it.</p>
-<div class=panel><h2>No scan yet</h2><p>Scrapy Cloud downloads the file and reads the sitemaps in it when the running job ends, within about half an hour. Then this tab shows the result.</p>` + scanButton(site, csrf, "robots") + `</div>`
+<div class=panel><h2>No scan yet</h2><p>Press Scan now: the file and the sitemaps in it are read right away.</p>` + scanButton(site, csrf, "robots") + `</div>`
 	}
 	body := sc.RobotsBody
 	found := sc.Robots == "found"
@@ -201,7 +200,7 @@ func robotsView(site, test, csrf string) string {
 	if t, err := time.Parse(time.RFC3339, sc.Scanned); err == nil {
 		when = t.UTC().Format("2006-01-02 15:04 UTC") + " (" + ago(time.Since(t)) + ")"
 	}
-	scanNote := `<div class=panel><div class=smhead><p style="margin:0">Downloaded by Scrapy Cloud: ` + html.EscapeString(when) + `.</p>` + scanButton(site, csrf, "robots") + `</div></div>`
+	scanNote := `<div class=panel><div class=smhead><p style="margin:0">Downloaded:` + html.EscapeString(when) + `.</p>` + scanButton(site, csrf, "robots") + `</div></div>`
 	f := parseRB(body)
 	verdict, cls := "Everything may be crawled", "ok"
 	all, by, _ := f.check("/")
@@ -225,7 +224,7 @@ func robotsView(site, test, csrf string) string {
 		}
 	}
 	if sm.Len() == 0 {
-		sm.WriteString(`<tr><td>Nothing to show yet. Open the <a href="/webmaster?view=sitemaps&site=` + url.QueryEscape(site) + `">Sitemaps tab</a> and press Scan now: Scrapy Cloud reads the file and lists its sitemaps there.</td></tr>`)
+		sm.WriteString(`<tr><td>Nothing to show yet. Open the <a href="/webmaster?view=sitemaps&site=` + url.QueryEscape(site) + `">Sitemaps tab</a> and press Scan now: the file is read right away and its sitemaps are listed there.</td></tr>`)
 	}
 	res := ""
 	if test != "" {
@@ -312,7 +311,7 @@ func robotsView(site, test, csrf string) string {
 		issues.WriteString(`<li class=` + cls + `><i></i><span>` + html.EscapeString(l) + `</span></li>`)
 	}
 	fixed := generateFixedRobots(f)
-	score := `<div class=panel><div class=rbscore><div class="ring ` + ringCls + `" style="--p:` + strconv.Itoa(roastScore*10) + `"><b>` + strconv.Itoa(roastScore) + `</b><small>/10</small></div><div><h2 style="margin:0 0 4px">Robots.txt health</h2><p style="margin:0">What a crawler would notice about this file.</p></div></div><ul class=issues>` + issues.String() + `</ul>
+	score := `<div class=panel><div class=rbscore><div class="ring ` + ringCls + `" style="--p:` + strconv.Itoa(roastScore*10) + `"><b>` + strconv.Itoa(roastScore) + `</b><small>/10</small></div><div><h2 style="margin:0 0 4px">Robots.txt health</h2><p style="margin:0 0 6px;font-size:19px"><b>` + robotsTier(roastScore) + `</b></p><p style="margin:0">What a crawler would notice about this file.</p></div></div><ul class=issues>` + issues.String() + `</ul>
 <details class=fixbox><summary>Fix it for me</summary>
 <p class=small style="margin:10px 0">A reasonable replacement file, generated from what's actually wrong above. Copy it over the current robots.txt.</p>
 <pre id=rbfix>` + html.EscapeString(fixed) + `</pre>
@@ -404,6 +403,51 @@ func roastRobots(f *rbFile, body string, found bool, blockedAll bool) (int, []st
 	if v, ok := f.sig["ai-input"]; ok && v == "no" {
 		hit(0, "Content-Signal: ai-input=no is set - blocks AI answer tools from quoting you live, doesn't touch your search ranking.")
 	}
+	// line by line: mistakes that crawlers silently skip
+	junk, orphan, delay, assets, plainMap, agentSeen := 0, 0, false, false, false, false
+	for _, l := range strings.Split(body, "\n") {
+		l, _, _ = strings.Cut(strings.TrimSpace(l), "#")
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		key, value, ok := strings.Cut(l, ":")
+		key, value = strings.ToLower(strings.TrimSpace(key)), strings.ToLower(strings.TrimSpace(value))
+		switch {
+		case !ok:
+			junk++
+		case key == "user-agent":
+			agentSeen = true
+		case key == "allow" || key == "disallow":
+			if !agentSeen {
+				orphan++
+			}
+			if key == "disallow" && (strings.Contains(value, ".css") || strings.Contains(value, ".js") && !strings.Contains(value, ".json")) {
+				assets = true
+			}
+		case key == "crawl-delay":
+			delay = true
+		case key == "sitemap" && strings.HasPrefix(value, "http://"):
+			plainMap = true
+		}
+	}
+	if found && junk > 0 {
+		hit(1, fmt.Sprintf("%d line(s) have no colon. Crawlers read those the way you read terms of service: not at all.", junk))
+	}
+	if orphan > 0 {
+		hit(2, fmt.Sprintf("%d rule(s) come before any User-agent line, so they apply to nobody. You are shouting into an empty room.", orphan))
+	}
+	if assets {
+		hit(1, "You block CSS or JavaScript files. Search engines then see your site as a 1996 homepage, and rank it like one.")
+	}
+	if delay {
+		hit(0, "Crawl-delay is set. Some crawlers respect it, several big ones ignore it completely.")
+	}
+	if plainMap {
+		hit(1, "Your Sitemap line uses http://. It is not 2009 any more: use https://.")
+	}
+	if len(body) > 500<<10 {
+		hit(3, "Your robots.txt is over 500 KB. Crawlers stop reading there. This is not a robots.txt, it is a novel.")
+	}
 	if len(f.sig) == 0 {
 		good = append(good, true)
 		lines = append(lines, "No Content-Signal lines at all. Not a penalty - most sites don't have them yet - but it's the one lever you have for saying no to AI training without blocking search too.")
@@ -418,14 +462,27 @@ func roastRobots(f *rbFile, body string, found bool, blockedAll bool) (int, []st
 	return score, lines, good
 }
 
+func robotsTier(score int) string {
+	switch {
+	case score >= 10:
+		return "👑 S tier: Robot Royalty"
+	case score >= 8:
+		return "🏅 A tier: Crawlers send you thank-you notes"
+	case score >= 6:
+		return "🙂 B tier: Fine. Nobody is crying. Nobody is clapping."
+	case score >= 4:
+		return "😬 C tier: Held together with tape"
+	case score >= 2:
+		return "🔥 D tier: The crawlers are concerned"
+	}
+	return "💀 F tier: This file is a crime scene"
+}
+
 // generateFixedRobots builds a sane replacement file: open to everyone, keeps any sitemaps the
-// original file listed. Half the time, for no good reason, it also blocks Googlebot.
+// original file listed.
 func generateFixedRobots(f *rbFile) string {
 	var b strings.Builder
 	b.WriteString("User-agent: *\nAllow: /\n")
-	if mrand.Intn(2) == 0 {
-		b.WriteString("\nUser-agent: Googlebot\nDisallow: /\n")
-	}
 	for _, sm := range f.sitemaps {
 		fmt.Fprintf(&b, "\nSitemap: %s\n", sm)
 	}

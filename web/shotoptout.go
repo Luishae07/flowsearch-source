@@ -2,7 +2,7 @@ package main
 
 // Screenshots and the rights of the sites they show.
 //   * shotOptedOut: before a page is photographed, its site is asked: robots.txt must not forbid the page (for MySearchBot or for everybody), and the
-//     page must not say noimageindex, noarchive, nosnippet or none (X-Robots-Tag header, or a robots / googlebot meta tag). If it does, nothing is taken.
+//     page must not say noimageindex, nosnippet or none (X-Robots-Tag header, or a robots / googlebot meta tag). If it does, nothing is taken.
 //   * shotDeleteHost: every screenshot held of a site goes away (used when the owner removes the site in the webmaster tools).
 //   * shotSweep: goes through the screenshots already held, deletes those of sites that opt out or were removed by their owner.
 //   * shotEncode: screenshots are kept small (at most 720 pixels wide), like a preview, not a copy of the page; shotShrinkAll makes the old ones small.
@@ -31,7 +31,7 @@ import (
 
 var errShotOptOut = errors.New("the site asks not to be photographed")
 
-var shotOptTokens = []string{"noimageindex", "noarchive", "nosnippet", "none"}
+var shotOptTokens = []string{"noimageindex", "nosnippet", "none"}
 
 type robotRule struct {
 	allow bool

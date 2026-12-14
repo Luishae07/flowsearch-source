@@ -151,7 +151,7 @@ func ffAdmin(name string) bool {
 	return false
 }
 
-// ---- passwords: PBKDF2-HMAC-SHA256, 100,000 rounds ----
+// ---- passwords: Argon2id for new and upgraded accounts; the older ones are PBKDF2-HMAC-SHA256, 100,000 rounds ----
 func ffPBKDF2(pw, salt []byte) []byte {
 	prf := hmac.New(sha256.New, pw)
 	prf.Write(salt)
@@ -174,9 +174,18 @@ func ffRand(n int) string {
 	return hex.EncodeToString(b)
 }
 func ffSha(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
+// ffHash is what is stored for a password now: Argon2id (see passwordhash.go). Older accounts have the plain PBKDF2 hex string
+// and are moved to Argon2id when they next log in.
 func ffHash(pw, saltHex string) string {
 	salt, _ := hex.DecodeString(saltHex)
-	return hex.EncodeToString(ffPBKDF2([]byte(pw), salt))
+	return argonPrefix + hex.EncodeToString(argonHash(pw, salt))
+}
+func ffMatch(pw, saltHex, stored string) bool {
+	if strings.HasPrefix(stored, argonPrefix) {
+		return subtle.ConstantTimeCompare([]byte(ffHash(pw, saltHex)), []byte(stored)) == 1
+	}
+	salt, _ := hex.DecodeString(saltHex)
+	return subtle.ConstantTimeCompare([]byte(hex.EncodeToString(ffPBKDF2([]byte(pw), salt))), []byte(stored)) == 1
 }
 
 // ---- small helpers ----
@@ -539,15 +548,18 @@ func ffAPI(w http.ResponseWriter, r *http.Request, path string) {
 				found = &s.Users[i]
 			}
 		}
-		h := ""
+		right := false
 		if found != nil {
-			h = ffHash(pw, found.Salt)
+			right = ffMatch(pw, found.Salt, found.Hash)
 		} else {
-			ffHash(pw, "00000000000000000000000000000000") // the same time whether the name exists or not
+			ffHash(pw, "00000000000000000000000000000000") // about the same time whether the name exists or not
 		}
-		if found == nil || found.Banned || subtle.ConstantTimeCompare([]byte(h), []byte(found.Hash)) != 1 {
+		if found == nil || found.Banned || !right {
 			ffFail(w, 401, "Wrong name or password.")
 			return
+		}
+		if !strings.HasPrefix(found.Hash, argonPrefix) {
+			found.Hash = ffHash(pw, found.Salt) // an older account moves to Argon2id; ffLogin saves it
 		}
 		ffLogin(w, s, *found)
 		return

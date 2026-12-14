@@ -9,6 +9,11 @@ conf=/srv/secrets/proton_wg.conf
 if [ "$1" = de ]; then ns=darkshot_ch; conf=/srv/secrets/proton_wg_ch.conf; fi
 # "vpn.sh grade-eu": an exit inside the EU (Poland), for the privacy grade as a visitor from the EU gets it
 if [ "$1" = grade-eu ]; then ns=darkshot_eu; conf=/srv/secrets/proton_wg_eu.conf; fi
+# only one country at a time (one Proton connection): the other tunnels come down first. Callers take turns with the
+# lock /run/flowsearch-vpn.lock.
+for other in darkshot darkshot_ch darkshot_eu; do
+  [ $other = $ns ] || ip -n $other link del wgshot >/dev/null 2>&1 || true
+done
 ip -n $ns link show wgshot >/dev/null 2>&1 && exit 0
 ip netns list | grep -q "^$ns\b" || ip netns add $ns
 ip -n $ns link set lo up
@@ -19,3 +24,9 @@ grep -v -E '^(Address|DNS)' "$conf" | ip netns exec $ns wg setconf wgshot /dev/s
 ip -n $ns addr add "$(sed -n 's/^Address *= *\([0-9./]*\).*/\1/p' "$conf")" dev wgshot
 ip -n $ns link set wgshot up
 ip -n $ns route add default dev wgshot
+# a fresh tunnel needs a moment: wait (at most 6 seconds) until the other side has answered
+for i in $(seq 30); do
+  t=$(ip netns exec $ns wg show wgshot latest-handshakes | awk '{print $2}')
+  [ "${t:-0}" != 0 ] && break
+  sleep 0.2
+done

@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const tilePerMinute = 2000 // for one visitor; no limit per day (past Esri's free allowance, Esri decides what happens)
+const tilePerMinute = 8000 // for one visitor; no limit per day (past Esri's free allowance, Esri decides what happens)
 
 // the other sites of ours whose maps use these pictures
 var tileOrigins = map[string]bool{"https://maps.flowsearch.org": true, "https://amenity.flowsearch.org": true, "https://town.flowsearch.org": true, "https://flight.flowsearch.org": true}
@@ -26,7 +26,13 @@ var (
 	tileMu     sync.Mutex
 	tileMinute int64
 	tileSeen   = map[string]int{}
-	tileClient = &http.Client{Timeout: 20 * time.Second}
+	// many pictures are asked for at once while a map moves: keep plenty of connections to Esri open (the default keeps only two idle ones, so
+	// nearly every picture paid for a new secure connection), and speak HTTP/2 where Esri offers it
+	tileClient = &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment, ForceAttemptHTTP2: true,
+		MaxIdleConns: 128, MaxIdleConnsPerHost: 64, IdleConnTimeout: 90 * time.Second,
+		TLSHandshakeTimeout: 10 * time.Second, DialContext: (&net.Dialer{Timeout: 8 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+	}}
 )
 
 func mapKey() string {
@@ -123,6 +129,20 @@ func sendEsriTile(w http.ResponseWriter, r *http.Request, n [3]int) {
 	w.Header().Set("Cache-Control", "private, no-store") // no copy anywhere: Esri's pictures are not stored
 	w.Header().Set("CDN-Cache-Control", "no-store")          // Cloudflare in front would otherwise keep a copy and hand it to anybody
 	w.Header().Set("Cloudflare-CDN-Cache-Control", "no-store")
+	// with f=jxl the picture is passed on as JPEG XL (turned into it in memory, still nothing stored)
+	if r.URL.Query().Get("f") == "jxl" && strings.Contains(kind, "jpeg") {
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+		if err != nil {
+			http.Error(w, "no map picture", http.StatusBadGateway)
+			return
+		}
+		if j := jxlBytes(data); j != nil {
+			w.Header().Set("Content-Type", "image/jxl")
+			data = j
+		}
+		w.Write(data)
+		return
+	}
 	io.Copy(w, io.LimitReader(resp.Body, 2<<20))
 }
 

@@ -89,7 +89,7 @@ st.addEventListener('pointerdown',()=>{down=Date.now();st.classList.add('held')}
 addEventListener('pointerup',()=>st.classList.remove('held'));
 st.addEventListener('click',e=>{if(e.target.closest('a,button,#w')||Date.now()-down>350)return;const r=st.getBoundingClientRect();show(e.clientX-r.left<r.width/3?n-1:n+1)});
 addEventListener('keydown',e=>{if(warn.isConnected)return;if(e.key==='ArrowRight'||e.key===' ')show(n+1);if(e.key==='ArrowLeft')show(n-1)});
-document.querySelectorAll('.quiz button').forEach(q=>q.onclick=()=>{const right=q.hasAttribute('data-right');q.parentNode.querySelectorAll('button').forEach(o=>{o.disabled=true;o.classList.add(o.hasAttribute('data-right')?'yes':'no')});document.getElementById('verdict').textContent=right?'Exactly right. You know your website.':'Not quite. It is the white one.';setTimeout(()=>show(n+1),2800)});
+document.querySelectorAll('.quiz button').forEach(q=>q.onclick=()=>{const right=q.hasAttribute('data-right');q.parentNode.querySelectorAll('button').forEach(o=>{o.disabled=true;o.classList.add(o.hasAttribute('data-right')?'yes':'no')});q.closest('.s').querySelector('[id=verdict]').textContent=right?'Exactly right.':'Not quite. It is the white one.';setTimeout(()=>show(n+1),2800)});
 st.addEventListener('pointermove',e=>{const r=st.getBoundingClientRect(),s=slides[n];s.style.setProperty('--ry',((e.clientX-r.left)/r.width-.5)*8+'deg');s.style.setProperty('--rx',(.5-(e.clientY-r.top)/r.height)*6+'deg')});
 // the sky: stars drifting towards you (a gentle push forward on each new slide), a slowly turning world of websites
 // with yours lit up on the second slide, and quiet rising light at the end

@@ -357,12 +357,17 @@ var shotLast = map[string]time.Time{}
 
 func shotPath(site string) string { return fsShots + "/" + site + ".jxl" }
 
-func takeScreenshot(site string) error {
+func takeScreenshot(site string) error { return takeScreenshotWith(site, false) }
+
+// takeScreenshotFirst: a person pressed the "new screenshot" button and is waiting: the browser takes this one before the bulk ones.
+func takeScreenshotFirst(site string) error { return takeScreenshotWith(site, true) }
+
+func takeScreenshotWith(site string, first bool) error {
 	if out, why := shotOptedOut("https://" + site + "/"); out { // the site asks not to be photographed: nothing is taken, and what is held goes
 		shotDeleteHost(site)
 		return fmt.Errorf("%w: %s", errShotOptOut, why)
 	}
-	img, err := buShot(site)
+	img, err := darkShotFromFirst("queue", "https://"+site, first)
 	if err != nil {
 		return err
 	}
@@ -891,8 +896,16 @@ func wmHome(w http.ResponseWriter, r *http.Request) {
 	}
 	initial := strings.ToUpper(string([]rune(user)[:1]))
 	var main strings.Builder
-	distinctIDs := distinctPages(cur)
-	pages := len(distinctIDs)
+	// distinctPages reads every stored page of the site, which takes long for a big one: only the list of pages needs it.
+	// Elsewhere the index's own count is enough.
+	var distinctIDs []uint32
+	pages := 0
+	if view == "pages" {
+		distinctIDs = distinctPages(cur)
+		pages = len(distinctIDs)
+	} else if cur != "" {
+		pages = ix.HostPagesAny(strings.TrimPrefix(cur, "www."))
+	}
 	owned, hidden := false, isBlocked(cur)
 	for _, o := range sites {
 		if o.S == cur {
@@ -1347,7 +1360,7 @@ func createAccount(name, pw string) error {
 	}
 	salt := make([]byte, 16)
 	rand.Read(salt)
-	b, _ := json.Marshal(account{U: name, S: base64.RawStdEncoding.EncodeToString(salt), H: base64.RawStdEncoding.EncodeToString(pbkdf2([]byte(pw), salt, pbkdfRounds)), T: time.Now().Unix()})
+	b, _ := json.Marshal(account{U: name, S: base64.RawStdEncoding.EncodeToString(salt), H: newPasswordHash(pw, salt), T: time.Now().Unix()})
 	f, err := os.OpenFile(accountsPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
@@ -1359,14 +1372,10 @@ func createAccount(name, pw string) error {
 
 func checkLogin(name, pw string) bool {
 	a := findAccount(name)
-	salt := make([]byte, 16)
-	want := make([]byte, 32)
-	if a != nil {
-		salt, _ = base64.RawStdEncoding.DecodeString(a.S)
-		want, _ = base64.RawStdEncoding.DecodeString(a.H)
+	if a == nil {
+		return passwordOK(false, pw, "", "")
 	}
-	got := pbkdf2([]byte(pw), salt, pbkdfRounds) // computed even for an unknown name, so the time does not give it away
-	return a != nil && subtle.ConstantTimeCompare(got, want) == 1
+	return passwordOK(true, pw, a.S, a.H)
 }
 
 // the session cookie is user|expiry|signature: nothing is stored on our side

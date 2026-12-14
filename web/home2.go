@@ -70,8 +70,8 @@ func homeNewOld(r *http.Request, withDVD bool) string {
 	b.WriteString(card("api", "/developers", "API", "A free JSON API, a daily data dump and an MCP server.", `<div class=nx-art><code class=nx-code>GET /api/v1/search?q=rust</code></div>`))
 	b.WriteString(card("quiz", "/quiz", "Guess the website", "A screenshot, four choices.", `<div class="nx-art nx-big">?</div>`))
 	b.WriteString(`</section>`)
-	b.WriteString(fmt.Sprintf(`<p class=nx-livetag><i class=nx-pulse></i>These numbers are live</p><section class=nx-stats><div><b id=nx-pages data-n="%d" title="%s">%s</b><span>pages</span></div><div><b id=nx-sites data-n="%d" title="%s">%s</b><span>websites</span></div><div><b id=nx-posts data-n="%d" title="%s">%s</b><span>forum posts</span></div><div><b>0</b><span>trackers</span></div></section>`,
-		pages, commas(pages), humanN(pages), sites, commas(sites), humanN(sites), posts, commas(posts), humanN(posts)))
+	b.WriteString(fmt.Sprintf(`<p class=nx-livetag><i class=nx-pulse></i>These numbers are live</p><section class=nx-stats><div><b id=nx-pages data-n="%d" title="%s">%s</b><span>pages</span></div><div><b id=nx-sites data-n="%d" title="%s">%s</b><span>websites</span></div><div><b id=nx-posts data-n="%d" title="%s">%s</b><span>forum posts</span></div><div><b id=nx-visits data-n="%d" title="%s">%s</b><span>visits</span></div><div><b>0</b><span>trackers</span></div></section>`,
+		pages, commas(pages), humanN(pages), sites, commas(sites), humanN(sites), posts, commas(posts), humanN(posts), visitsNow(), commas(visitsNow()), humanN(visitsNow())))
 	if chips.Len() > 0 {
 		b.WriteString(`<section class=nx-sites><h4>Popular websites</h4><div class=chips>` + chips.String() + `</div></section>`)
 	}
@@ -79,8 +79,8 @@ func homeNewOld(r *http.Request, withDVD bool) string {
 	return b.String()
 }
 
-// homeLiveJS makes the numbers of the home page live: pages, websites and pages a minute come over the WebSocket /ws/stats (the same feed as the Live page),
-// the forum posts are asked for every 20 seconds. A number glides to its new value. Nothing runs while the tab is hidden.
+// homeLiveJS: pages, websites and pages a minute stay as the server wrote them (no WebSocket on the home page); only the
+// forum posts are asked for every 20 seconds. A number glides to its new value. Nothing runs while the tab is hidden.
 const homeLiveJS = `<script>(function(){
 var $=function(i){return document.getElementById(i)},cur={};
 function fmt(n){if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e4)return Math.round(n/1e3)+'k';if(n>=1e3)return(n/1e3).toFixed(1)+'k';return String(n)}
@@ -90,17 +90,9 @@ function show(id,n,small){var e=$(id);if(!e||typeof n!=='number')return;
   if(from===n)return;
   (function step(t){var k=Math.min(1,(t-t0)/800),v=Math.round(from+(n-from)*k);e.textContent=small?String(v):fmt(v);if(k<1&&!document.hidden)requestAnimationFrame(step)})(t0);
 }
-var ws;
-function connect(){
-  if(document.hidden)return;
-  try{ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws/stats')}catch(e){return}
-  ws.onmessage=function(e){var m;try{m=JSON.parse(e.data)}catch(x){return}
-    if(m.p!==undefined)show('nx-pages',m.p);
-    if(m.s!==undefined)show('nx-sites',m.s);
-    if(m.pm!==undefined)show('nx-pm',m.pm,true)};
-  ws.onclose=function(){if(!document.hidden)setTimeout(connect,2500)};
-}
 function posts(){if(document.hidden)return;fetch('/api/v1/forums').then(function(r){return r.json()}).then(function(d){show('nx-posts',d.posts)}).catch(function(){})}
-document.addEventListener('visibilitychange',function(){if(!document.hidden){if(!ws||ws.readyState>1)connect();posts()}});
-connect();setInterval(posts,20000);
+function visits(){fetch('/api/visit',{method:'POST'}).then(function(r){return r.json()}).then(function(d){show('nx-visits',d.visits)}).catch(function(){})}
+visits();
+document.addEventListener('visibilitychange',function(){if(!document.hidden)posts()});
+setInterval(posts,20000);
 })();</script>`

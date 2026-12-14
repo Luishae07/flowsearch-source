@@ -10,6 +10,7 @@ package main
 //     day, deleted after 14 days.
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -143,6 +144,9 @@ func botNote(why string, r *http.Request) {
 		}
 	}
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+	if bytes.Contains(bytes.ToLower(body), []byte("password")) { // a login or sign-up: a password never goes into a log
+		body = []byte("(left out)")
+	}
 	line, err := json.Marshal(map[string]any{"time": time.Now().UTC().Format(time.RFC3339Nano), "why": why, "ip": r.Header.Get("Cf-Connecting-Ip"),
 		"method": r.Method, "host": r.Host, "address": r.URL.RequestURI(), "protocol": r.Proto, "headers": headers, "body": string(body)})
 	if err == nil {
@@ -244,6 +248,9 @@ func powGate(next http.Handler) http.Handler {
 	go botWriter()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
+		if path == "/de/search" { // the German search is the same search: the same protection
+			path = "/search"
+		}
 		if path == "/grass" { // Cloudflare sends the searches of the worst bot networks here
 			w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=2592000") // Cloudflare keeps it for a month
 			grassBlock(w, http.StatusForbidden, "Blocked: automated traffic.")
