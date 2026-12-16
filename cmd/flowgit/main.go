@@ -78,6 +78,11 @@ func runUploadPack(w http.ResponseWriter, r *http.Request, repo string, advertis
 
 func handler(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/")
+	if r.Method == http.MethodGet && (name == "" || name == "index.html") {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		io.WriteString(w, `<!doctype html><meta name="viewport" content="width=device-width"><title>Flowsearch Mirror</title><style>body{font:16px system-ui;max-width:760px;margin:12vh auto;padding:0 24px;background:#101820;color:#eef}a{color:#7dd3fc}code{background:#1e293b;padding:3px 6px;border-radius:4px}</style><h1>Flowsearch Mirror</h1><p>Our own source mirror, served by Flowsearch.</p><p><a href="/Luishae07/flowsearch-source.git">flowsearch-source</a></p><p>Clone with <code>git clone https://mirror.flowsearch.org/Luishae07/flowsearch-source.git</code></p>`)
+		return
+	}
 	if strings.HasSuffix(name, "/info/refs") {
 		if r.URL.Query().Get("service") != "git-upload-pack" {
 			http.Error(w, "unsupported service", 400)
