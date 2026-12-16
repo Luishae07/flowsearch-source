@@ -76,11 +76,49 @@ func runUploadPack(w http.ResponseWriter, r *http.Request, repo string, advertis
 	}
 }
 
+func downloadArchive(w http.ResponseWriter, r *http.Request, repo, format, filename string) {
+	cmd := exec.CommandContext(r.Context(), "git", "archive", "--format="+format, "--prefix=flowsearch-source/", "main")
+	cmd.Dir = repo
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		http.Error(w, "server error", 500)
+		return
+	}
+	if err := cmd.Start(); err != nil {
+		http.Error(w, "server error", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	_, copyErr := io.Copy(w, out)
+	if waitErr := cmd.Wait(); copyErr != nil || waitErr != nil {
+		log.Printf("archive %s: copy=%v wait=%v", repo, copyErr, waitErr)
+	}
+}
+
 func handler(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/")
 	if r.Method == http.MethodGet && (name == "" || name == "index.html") {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, `<!doctype html><meta name="viewport" content="width=device-width"><title>Flowsearch Mirror</title><style>body{font:16px system-ui;max-width:760px;margin:12vh auto;padding:0 24px;background:#101820;color:#eef}a{color:#7dd3fc}code{background:#1e293b;padding:3px 6px;border-radius:4px}</style><h1>Flowsearch Mirror</h1><p>Our own source mirror, served by Flowsearch.</p><p><a href="/Luishae07/flowsearch-source.git">flowsearch-source</a></p><p>Clone with <code>git clone https://mirror.flowsearch.org/Luishae07/flowsearch-source.git</code></p>`)
+		io.WriteString(w, `<!doctype html><meta name="viewport" content="width=device-width"><title>Flowsearch Mirror</title><style>body{font:16px system-ui;max-width:760px;margin:12vh auto;padding:0 24px;background:#101820;color:#eef}a{color:#7dd3fc}.btn{display:inline-block;background:#38bdf8;color:#082f49;padding:10px 14px;border-radius:7px;text-decoration:none;margin:4px 4px 4px 0}code{background:#1e293b;padding:3px 6px;border-radius:4px}</style><h1>Flowsearch Mirror</h1><p>Our own source mirror, served by Flowsearch.</p><p><a class="btn" href="/Luishae07/flowsearch-source/archive/main.zip">Download ZIP</a><a class="btn" href="/Luishae07/flowsearch-source/archive/main.tar.gz">Download TAR.GZ</a></p><p>Or clone with <code>git clone https://mirror.flowsearch.org/Luishae07/flowsearch-source.git</code></p>`)
+		return
+	}
+	if r.Method == http.MethodGet && strings.HasSuffix(name, "/archive/main.zip") {
+		repo, err := repoPath(strings.TrimSuffix(name, "/archive/main.zip"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		downloadArchive(w, r, repo, "zip", "flowsearch-source.zip")
+		return
+	}
+	if r.Method == http.MethodGet && strings.HasSuffix(name, "/archive/main.tar.gz") {
+		repo, err := repoPath(strings.TrimSuffix(name, "/archive/main.tar.gz"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		downloadArchive(w, r, repo, "tar.gz", "flowsearch-source.tar.gz")
 		return
 	}
 	if strings.HasSuffix(name, "/info/refs") {
