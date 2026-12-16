@@ -5,6 +5,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/base64"
@@ -15,6 +16,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -289,12 +291,47 @@ func hostAllowed(site, raw string) bool {
 	return h == site || strings.HasSuffix(h, "."+site)
 }
 
+// publicBrowserURL rejects destinations that must never be opened by the
+// screenshot/browser worker, including hostnames resolving to reserved space.
+func publicBrowserURL(target string) (string, error) {
+	target = strings.TrimSpace(target)
+	if !strings.Contains(target, "://") {
+		target = "https://" + target
+	}
+	u, err := url.Parse(target)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Hostname() == "" || u.Port() != "" {
+		return "", errors.New("browser destination is not a public HTTPS hostname")
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if net.ParseIP(host) != nil {
+		return "", errors.New("browser destination is not a public hostname")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ips, err := net.DefaultResolver.LookupIP(ctx, "ip", host)
+	if err != nil || len(ips) == 0 {
+		return "", errors.New("browser destination could not be resolved")
+	}
+	for _, ip := range ips {
+		a := netip.MustParseAddr(ip.String())
+		if !a.IsGlobalUnicast() || a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsUnspecified() || a.IsMulticast() {
+			return "", errors.New("browser destination resolves to a private or reserved address")
+		}
+	}
+	u.Host = host
+	return u.String(), nil
+}
+
 // buOnce opens https://site in a fresh browser, runs fn on the loaded page, and stops the browser.
 func buOnce(site string, fn func(c *cdpConn) error) error { return buRun(site, false, fn) }
 
 // buRun is buOnce; fast skips the phone-size and language set-up and the wait after the load, for a plain text file.
 // The browser is stopped in the background (it asks until the service answers), so the caller does not wait for that.
 func buRun(site string, fast bool, fn func(c *cdpConn) error) error {
+	target, err := publicBrowserURL(site)
+	if err != nil {
+		return err
+	}
 	id, cdpURL, err := buCreate()
 	if err != nil {
 		return err
@@ -322,7 +359,7 @@ func buRun(site string, fast bool, fn func(c *cdpConn) error) error {
 	} else {
 		buSetup(c)
 	}
-	if _, err := c.call("Page.navigate", map[string]any{"url": "https://" + site}); err != nil {
+	if _, err := c.call("Page.navigate", map[string]any{"url": target}); err != nil {
 		return err
 	}
 	select {

@@ -91,7 +91,7 @@ func sitemapXML(w http.ResponseWriter, r *http.Request) {
 				add("/site/"+url.PathEscape(host), "weekly", "0.5")
 			}
 		}
-		b.WriteString("<!-- 🏁 The end. You read the whole sitemap? Go outside. It might snow in Zeesen. ❄️ -->\n</urlset>\n")
+		b.WriteString("<!-- 🏁 The end. You read the whole sitemap? Go outside. ❄️ -->\n</urlset>\n")
 		smBody, smAt = b.String(), time.Now()
 	}
 	body := smBody

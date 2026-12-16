@@ -1,7 +1,7 @@
 package main
 
 // A weather card above the results for searches like "what's the weather in Yakutsk?", "weather berlin" or "wetter in
-// Zeesen". The place is looked up at Nominatim (OpenStreetMap; at most one question a second, answers kept for a day),
+// the place name. The place is looked up at Nominatim (OpenStreetMap; at most one question a second, answers kept for a day),
 // the numbers come from our own weather service on this machine (weather.flowsearch.org). Nothing about the visitor is
 // sent anywhere: both are asked by this server, with the place name or its position only.
 
