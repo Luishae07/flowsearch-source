@@ -55,6 +55,10 @@ func retakePublic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !shotPass(r) { // only a person's browser, with a ticket (shotguard.go)
+		if shotRepeat(r) { // the same request arrived twice: the first copy does the work, this one just watches it
+			retakeReply(w, 200, "running", "")
+			return
+		}
 		retakeReply(w, 403, "failed", "Only a browser on this website can ask for a screenshot. Reload the page and try again.")
 		return
 	}

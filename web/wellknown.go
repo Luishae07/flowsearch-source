@@ -43,8 +43,21 @@ func robotsTxt(w http.ResponseWriter, r *http.Request) {
 	}
 	// Google's image crawler may fetch the WebP screenshots (so they can appear in Google Images), and nothing else
 	b.WriteString("\n# Google Images: only the WebP screenshots of the /site/ pages\nUser-agent: Googlebot-Image\nAllow: /shot/*.webp\nDisallow: /\n")
+	// ClaudeBot may read and train (the operator's choice, 16 December 2026), with the usual closed paths
+	b.WriteString("\n# ClaudeBot: the usual rules, and training is allowed\nUser-agent: ClaudeBot\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n")
+	for _, p := range closed {
+		b.WriteString("Disallow: " + p + "\n")
+	}
+	// not the forum posts: they are other people's, and many of their forums keep ClaudeBot out themselves
+	for _, p := range []string{"/ask", "/de/ask", "/forum", "/live", "/de/live", "/site/forum", "/site/community.", "/site/discourse", "/site/discuss", "/site/lemmy"} {
+		b.WriteString("Disallow: " + p + "\n")
+	}
 	b.WriteString("\n# AI training crawlers\n")
 	for _, bot := range []string{"GPTBot", "CCBot", "Bytespider", "Meta-ExternalAgent", "Meta-ExternalFetcher", "Amazonbot", "Applebot-Extended"} {
+		b.WriteString("User-agent: " + bot + "\nDisallow: /\n\n")
+	}
+	b.WriteString("# SEO data collectors\n")
+	for _, bot := range []string{"SemrushBot", "SemrushBot-BA"} {
 		b.WriteString("User-agent: " + bot + "\nDisallow: /\n\n")
 	}
 	b.WriteString("Sitemap: " + siteOrigin + "/sitemap.xml\n")
@@ -91,7 +104,7 @@ func sitemapXML(w http.ResponseWriter, r *http.Request) {
 				add("/site/"+url.PathEscape(host), "weekly", "0.5")
 			}
 		}
-		b.WriteString("<!-- 🏁 The end. You read the whole sitemap? Go outside. ❄️ -->\n</urlset>\n")
+	b.WriteString("<!-- 🏁 The end. You read the whole sitemap? Go outside. ❄️ -->\n</urlset>\n")
 		smBody, smAt = b.String(), time.Now()
 	}
 	body := smBody

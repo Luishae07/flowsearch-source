@@ -1007,9 +1007,6 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 	} else if t == "packages" {
 		packagesSearch(w, r, q)
 		return
-	} else if t == "webcams" {
-		webcamsSearch(w, r, q)
-		return
 	} else if t == "videos" || t == "shopping" {
 		tabSearch(w, r, q, t)
 		return
@@ -1514,10 +1511,6 @@ func main() {
 	http.HandleFunc("/api/amazon", apiAmazon)
 	http.HandleFunc("/api/roblox", apiRoblox)
 	http.HandleFunc("/api/packages", apiPackages)
-	http.HandleFunc("/flowcdn/cam/", flowcdnCam)
-	http.HandleFunc("/flowcdn/camv/", flowcdnCamV)
-	http.HandleFunc("/flowcdn/ne/", flowcdnNE)
-	http.HandleFunc("/api/cameras", apiCameras)
 	http.HandleFunc("/streets", streetsPage)
 	http.HandleFunc("/api/streets", apiStreets)
 	http.HandleFunc("/api/streets/near", apiStreetsNear)

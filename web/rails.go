@@ -31,7 +31,6 @@ func leftRail(q string, narrow []string, link func(string, int) string) string {
 	one("📚", "Stack Overflow", "stack")
 	one("🎮", "Roblox", "roblox")
 	one("📦", "Packages", "packages")
-	one("📷", "Public cameras", "webcams")
 	b.WriteString(`</nav>`)
 	if len(narrow) > 1 {
 		b.WriteString(`<h4>Websites in these results</h4><nav class=sx-hosts>`)

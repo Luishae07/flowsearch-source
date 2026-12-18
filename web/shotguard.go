@@ -39,21 +39,36 @@ func shotBrowser(r *http.Request) bool {
 // shotPass: this POST may start a screenshot. The ticket is used up by this call.
 func shotPass(r *http.Request) bool {
 	if !shotBrowser(r) {
+		log.Printf("shot refused: not our page or not a browser (Sec-Fetch-Site %q)", r.Header.Get("Sec-Fetch-Site"))
 		botNote("asked for a screenshot as a program", r)
 		return false
 	}
 	t := strings.Split(r.Header.Get("X-Shot-Ticket"), "|")
 	if len(t) != 3 || !powSolved("shot|"+powKey(r), t[0], t[1], t[2]) {
+		log.Printf("shot refused: ticket missing or wrong (parts %d; too old, or the address changed in between)", len(t))
 		botNote("asked for a screenshot without a ticket", r)
 		return false
 	}
 	powMu.Lock()
 	defer powMu.Unlock()
 	if _, used := powSpent[t[0]]; used {
+		log.Print("shot refused: ticket already used")
 		return false
 	}
 	powSpent[t[0]] = time.Now()
 	return turnstileOK(r)
+}
+
+// shotRepeat: a good ticket that has already been used, so this is a second copy of a request. It never starts anything.
+func shotRepeat(r *http.Request) bool {
+	t := strings.Split(r.Header.Get("X-Shot-Ticket"), "|")
+	if !shotBrowser(r) || len(t) != 3 || !powSolved("shot|"+powKey(r), t[0], t[1], t[2]) {
+		return false
+	}
+	powMu.Lock()
+	defer powMu.Unlock()
+	_, used := powSpent[t[0]]
+	return used
 }
 
 // turnstileOK asks Cloudflare whether the Turnstile answer sent with the request is good. Without the secret, or when
@@ -62,6 +77,7 @@ func turnstileOK(r *http.Request) bool {
 	token := r.Header.Get("X-Turnstile")
 	secret, err := os.ReadFile("/srv/secrets/turnstile_secret")
 	if err != nil || token == "" || len(token) > 2048 {
+		log.Printf("shot refused: no Turnstile answer (answer length %d, secret read: %v)", len(token), err == nil)
 		botNote("asked for a screenshot without passing the challenge", r)
 		return false
 	}

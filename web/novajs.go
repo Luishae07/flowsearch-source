@@ -55,11 +55,11 @@ const novaJS = `<script>(function(){
   var modes=$('nvmodes');
   if(modes){
     var form=doc.querySelector('.nv-hero .nv-sbox'),tab=null,inp=form&&form.querySelector('input[name=q]');
-    var holders={'':'Search the web',forums:'Search forum posts',videos:'Search videos',shopping:'Search products',stack:'Search Stack Overflow',packages:'Search packages (npm, Rust, Python)',webcams:'Search public cameras (volcanoes, roads)'};
+    var holders={'':'Search the web',forums:'Search forum posts',videos:'Search videos',shopping:'Search products',stack:'Search Stack Overflow',packages:'Search packages (npm, Rust, Python)'};
     modes.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b||!form)return;
       [].forEach.call(modes.children,function(x){x.classList.toggle('on',x===b)});
-      var m=b.dataset.m;if(m==='webcams'){if(e.isTrusted)location.href='/search?q=cameras&tab=webcams';return}
+      var m=b.dataset.m;
       if(!tab){tab=doc.createElement('input');tab.type='hidden';tab.name='tab';form.appendChild(tab)}
       tab.disabled=m==='';tab.value=m;
       if(inp){inp.placeholder=holders[m]||holders[''];inp.focus()}

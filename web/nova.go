@@ -159,8 +159,7 @@ func novaHome(r *http.Request, withDVD bool) string {
 		`<button type=button role=tab data-m=videos>` + tr("Videos", "Videos") + `</button>` +
 		`<button type=button role=tab data-m=shopping>` + tr("Shopping", "Shopping") + `</button>` +
 		`<button type=button role=tab data-m=stack>Stack Overflow</button>` +
-		`<button type=button role=tab data-m=packages>` + tr("Packages", "Pakete") + `</button>` +
-		`<button type=button role=tab data-m=webcams>` + tr("Public cameras", "Öffentliche Kameras") + `</button></div>`)
+		`<button type=button role=tab data-m=packages>` + tr("Packages", "Pakete") + `</button></div>`)
 	b.WriteString(novaSearch("", tr("Search the web", "Im Web suchen"), "", true, true))
 	b.WriteString(`<div class=nv-recent id=nvrecent></div>`)
 	b.WriteString(`<p class=nv-hint>` + tr("Press", "Drücke") + ` <kbd>/</kbd> ` + tr("to search, ", "zum Suchen, ") + `<kbd>Ctrl</kbd> <kbd>K</kbd> ` + tr("for the quick menu", "für das Schnellmenü") + `</p>` + homeTopBlur + dosBox + `<a href="https://mesh.flowsearch.org" style="display:block;max-width:560px;margin:18px auto 0;padding:16px 20px;border:1px solid var(--nv-line);border-radius:18px;background:var(--nv-surface);color:inherit;text-decoration:none;text-align:left"><b style="display:block;font-size:17px">🌍 Flowsearch Mesh →</b><span style="display:block;margin-top:6px;font-size:14.5px;line-height:1.55;color:var(--nv-dim)">` +
