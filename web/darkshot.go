@@ -86,6 +86,17 @@ func darkShotFrom(line, address string) ([]byte, error) { return darkShotFromFir
 // darkShotFromFirst: first = a person is waiting for this one (the "Sniff again" button): its file name starts with "0-", which the
 // worker (darkshot/worker.py) takes before all others, so it does not wait behind the bulk lists.
 func darkShotFromFirst(line, address string, first bool) ([]byte, error) {
+	png, err := darkShotOnce(line, address, first)
+	// some sites exist only with www (www.gesetze-im-internet.de answers, gesetze-im-internet.de does not exist): try that once
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "could not connect") && strings.HasPrefix(address, "https://") && !strings.HasPrefix(address, "https://www.") {
+		if png2, err2 := darkShotOnce(line, "https://www."+strings.TrimPrefix(address, "https://"), first); err2 == nil {
+			return png2, nil
+		}
+	}
+	return png, err
+}
+
+func darkShotOnce(line, address string, first bool) ([]byte, error) {
 	queue := fsData + "/darkshots/" + line
 	if err := os.MkdirAll(queue, 0o755); err != nil {
 		return nil, err
