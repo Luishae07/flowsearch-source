@@ -6,7 +6,9 @@ import sys
 import urllib.parse
 import urllib.request
 
-PROJECT, SPIDER = 886541, "forum"  # Discourse forums; the web spider "flow" is no longer started
+PROJECT = 886541
+SPIDERS = ("flow", "forum")  # normal websites and Discourse forums take turns: the free unit runs one job at a time
+LAST = "/media/data/mysearch/scrapycloud_last_spider.txt"
 HERE = "/srv/uploads/flowcrawl/scrapycloud/"
 INGEST = "https://ingest.flowsearch.org"  # the permanent address (named tunnel); the quick tunnel answers 404
 
@@ -31,8 +33,19 @@ for state in () if "now" in sys.argv else ("pending", "running"):  # "now": queu
     if jobs:
         print(state, "already:", jobs[0]["id"])
         sys.exit(0)
-answer = api("https://app.zyte.com/api/run.json", {"project": PROJECT, "spider": SPIDER, "ingest": INGEST, "token": read("/srv/secrets/mysearch_token"),
-                                                   "minutes": 25})  # short jobs: a submitted website waits at most this long
+try:
+    spider = SPIDERS[(SPIDERS.index(read(LAST)) + 1) % len(SPIDERS)]
+except (OSError, ValueError):
+    spider = SPIDERS[0]
+job = {"project": PROJECT, "spider": spider, "ingest": INGEST, "token": read("/srv/secrets/mysearch_token")}
+# short jobs: a submitted website waits at most 25 minutes
+if spider == "forum":
+    job["minutes"] = 25
+else:
+    job["job_settings"] = json.dumps({"CLOSESPIDER_TIMEOUT": 25 * 60})
+answer = api("https://app.zyte.com/api/run.json", job)
 if answer.get("status") != "ok":
     sys.exit("not started: %s" % answer)
-print("started", answer.get("jobid"), SPIDER)
+with open(LAST, "w") as f:
+    f.write(spider)
+print("started", answer.get("jobid"), spider)

@@ -92,6 +92,10 @@ func apiAI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	none := func() { line(map[string]bool{"found": false}) }
+	if !aiEnabled() { // the AI switch is off (aiswitch.go): no quoted passages either, and nothing is sent to Jev for them
+		none()
+		return
+	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" || len(q) > 150 || strings.Contains(strings.ToLower(q), "site:") || adultQuery(q) {
 		none()
