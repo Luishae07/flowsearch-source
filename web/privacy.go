@@ -23,6 +23,8 @@ func privacyPage(w http.ResponseWriter, r *http.Request) {
 <li><b>Suchtext.</b> Er wird verarbeitet, um Ergebnisse zu zeigen (siehe Abschnitt 3). Damit wiederholte Suchen schneller gehen, werden Suchtext und gefundene Treffer etwa 5 Minuten lang nur im Arbeitsspeicher aufbewahrt (ohne IP-Adresse). Fällt der Such-Dienst aus oder dauert eine Suche sehr lange, kann der Suchtext in einer Zeile des System-Protokolls des Servers stehen (ohne IP-Adresse); das Protokoll behält Einträge, bis das System sie überschreibt.</li>
 </ul>
 
+<p><b>LIDARtoHouse (lidartohouse.flowsearch.org):</b> zeigt Karten und 3D-Ansichten aus öffentlichen LiDAR-Daten. Cloudflare verarbeitet beim Seitenaufruf die IP-Adresse und technische Verbindungsdaten. Die Seite setzt keine Cookies und lädt keine externen Dienste im Browser. Die öffentliche Seite ist nur zum Ansehen: Besucher können nichts absenden.</p>
+<p><b>Flowsearch Mirror (mirror.flowsearch.org):</b> liefert den öffentlichen Flowsearch-Quellcode und ZIP-/TAR.GZ-Archive. Cloudflare verarbeitet die angefragte Adresse und technische Verbindungsdaten. Git-Clone- und Download-Anfragen werden vom Flowsearch-Server beantwortet. Die Seite setzt keine Cookies und lädt keine externen Dienste im Browser.</p>
 <h2>2. Im Browser (Cookies und lokaler Speicher)</h2>
 <ul>
 <li><b>surprise_seen</b> (Cookie, 30 Tage): kurze Prüfsummen der zuletzt bei „Überrasch mich“ gezeigten Seiten (höchstens 30), damit nicht zweimal dieselbe kommt. Keine Kennung.</li>
@@ -135,6 +137,8 @@ func privacyPage(w http.ResponseWriter, r *http.Request) {
 <li><b>The search text.</b> It is processed to show results (see section 3). So that repeated searches are faster, the search text and the matches found are kept for about 5 minutes in memory only (without an IP address). If the search service fails or a search takes very long, the search text can appear in a line of the server's system log (without an IP address); the log keeps entries until the system overwrites them.</li>
 </ul>
 
+<p><b>LIDARtoHouse (lidartohouse.flowsearch.org):</b> displays maps and 3D views derived from public LiDAR data. Cloudflare processes the visitor’s IP address and technical connection data when the page is served. The site sets no cookies and loads no outside services in the browser. The public site is for viewing only: visitors cannot submit anything.</p>
+<p><b>Flowsearch Mirror (mirror.flowsearch.org):</b> serves Flowsearch’s public source code and ZIP/TAR.GZ archives. Cloudflare processes the requested URL and technical connection data. Git clone and download requests are handled by Flowsearch. The page sets no cookies and loads no outside services in the browser.</p>
 <h2>2. In the browser (cookies and local storage)</h2>
 <ul>
 <li><b>surprise_seen</b> (cookie, 30 days): short checksums of the last pages shown by “Surprise me” (at most 30), so the same page does not come twice. No ID.</li>

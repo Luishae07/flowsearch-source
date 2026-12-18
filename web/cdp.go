@@ -291,8 +291,10 @@ func hostAllowed(site, raw string) bool {
 	return h == site || strings.HasSuffix(h, "."+site)
 }
 
-// publicBrowserURL rejects destinations that must never be opened by the
-// screenshot/browser worker, including hostnames resolving to reserved space.
+// publicBrowserHost rejects destinations that must never be opened by the
+// screenshot/browser worker. The user-facing checks reject literal IPs, but
+// a public hostname can still resolve to loopback, private, link-local, or
+// other reserved space (including through DNS rebinding).
 func publicBrowserURL(target string) (string, error) {
 	target = strings.TrimSpace(target)
 	if !strings.Contains(target, "://") {
