@@ -581,7 +581,7 @@ def browser_many(urls):
             wd("POST", s + "/window", {"handle": tab})
             wd("POST", s + "/url", {"url": url})  # returns at once: the pages load together
             tabs.append(tab)
-        end = time.time() + 20
+        end = time.time() + 12  # a page still loading after this is photographed as it is
         waiting_for = list(tabs)
         while waiting_for and time.time() < end:
             for tab in list(waiting_for):
@@ -592,7 +592,7 @@ def browser_many(urls):
                 except (OSError, KeyError, ValueError):
                     pass  # in the middle of loading
             time.sleep(0.3)
-        time.sleep(2)  # let them draw
+        time.sleep(1.2)  # let them draw
         for i, tab in enumerate(tabs):
             try:
                 wd("POST", s + "/window", {"handle": tab})

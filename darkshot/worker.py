@@ -138,7 +138,7 @@ while True:
         stop()  # an idle browser gives its memory back (the graders' ones stay 10 minutes)
     if waiting():
         used = time.time()
-        time.sleep(0.7)  # a moment, so that pages asked for together go together
+        time.sleep(0.2)  # a moment, so that pages asked for together go together
     batch, hosts = [], set()
     for job in waiting():
         try:
