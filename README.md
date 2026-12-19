@@ -14,6 +14,7 @@ This repository contains the source code only. It does not contain any crawled d
 - [Building](#building)
 - [Configuration](#configuration)
 - [Credentials](#credentials)
+- [Screenshots](#screenshots)
 - [Images](#images)
 - [Contributing](#contributing)
 - [License](#license)
@@ -71,7 +72,25 @@ See [CRAWLING.md](CRAWLING.md) for how open crawling works, for contributors and
 | `cmd/sgconvert`, `cmd/sgconvert3`, `cmd/sgpurge`, `cmd/sgrepack`, `cmd/sgdict`, `cmd/sgdict2`, `cmd/sglive` | Maintenance tools for the data files and the dictionary |
 | `cmd/jevchat`, `cmd/jevchatbuild`, `cmd/jevbrowse`, `cmd/botcheck`, `cmd/spacefacts` | Helper programs |
 | `rustcrawl/` | `flowcrawl`, the Rust crawler, intended to run on CI runners such as GitHub Actions |
+| `scrapycloud/` | A crawler written with Scrapy, for Scrapy Cloud |
+| `darkshot/` | Screenshot worker: headless Firefox in dark mode (see [Screenshots](#screenshots)) |
+| `cmd/indexnow` | Tells search engines about new pages through IndexNow |
+| `botchart.py` | Collects the totals for the bot chart page from Cloudflare's analytics |
 | `deploy_web.sh` | Builds the web server and switches to the new build without downtime |
+
+## Screenshots
+
+`darkshot/` takes the screenshots that the web server asks for. It is written in Python (standard library only).
+
+- `worker.py` watches a queue folder and keeps a Firefox running. It loads up to 5 pages side by side, never two of the same website.
+- `darkshot.py` drives Firefox through geckodriver: dark colour scheme, cookie banners refused or hidden (never accepted), the result as JPEG XL.
+- `darkshot.sh` runs the browser locked down, as a throwaway user without access to this machine's files or home network.
+- `vpn.sh` gives the browser its own network namespace, whose only way out is a WireGuard tunnel. If the tunnel is down, nothing gets out.
+
+robots.txt is respected, sites that opted out are not photographed, and bot checks are not solved: the page's own preview picture is used instead.
+
+It needs root, systemd, Firefox ESR, geckodriver, `wg` (WireGuard tools) and a WireGuard configuration in the secrets folder. The uBlock Origin
+add-on is not part of this repository. The paths in these files are those of the reference server.
 
 ## Requirements
 
