@@ -1408,6 +1408,7 @@ func main() {
 	http.HandleFunc("/news", newsPage)
 	http.HandleFunc("/images", imagesPage)         // NASA pictures with credit lines (nasaimages.go)
 	http.HandleFunc("/images/file/", nasaPicture)  // one picture, kept on our own disk after the first look
+	http.HandleFunc("/images/commons/", commonsPicture)
 	http.HandleFunc("/privacy", privacyPage)
 	http.HandleFunc("/classic", win7Page)
 	http.HandleFunc("/api/news", apiNews)

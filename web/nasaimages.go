@@ -40,6 +40,9 @@ type nasaHit struct {
 		Credit string `json:"credit"`
 		Date   string `json:"date"`
 		Center string `json:"center"`
+		// Wikimedia Commons pictures (commonsimages.go)
+		File    string `json:"file"`
+		License string `json:"license"`
 	} `json:"meta"`
 }
 
@@ -115,8 +118,8 @@ func imagesPage(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(`<style>.ig{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.ig figure{margin:0;border-radius:12px;overflow:hidden;background:var(--card,#f4f4f6);border:1px solid rgba(128,128,128,.25)}` +
 		`.ig img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#8884}.ig figcaption{padding:8px 10px 10px;font-size:13px;line-height:1.35}.ig figcaption a{font-weight:600}.ig .cr{opacity:.75;font-size:12px;margin-top:3px}</style>`)
 	b.WriteString(`<main class="wrap">`)
-	b.WriteString(pageHead("Images", "Pictures from the NASA Image and Video Library, with their credit lines. They are shown from our own server."))
-	b.WriteString(`<form action="/images" method="get" style="margin:0 0 16px"><input name="q" value="` + html.EscapeString(q) + `" placeholder="Search NASA pictures" style="width:100%;max-width:520px;padding:10px 12px;font-size:16px"></form>`)
+	b.WriteString(pageHead("Images", "Pictures from the NASA Image and Video Library and public-domain photos from Wikimedia Commons, with their credit lines. They are shown from our own server."))
+	b.WriteString(`<form action="/images" method="get" style="margin:0 0 16px"><input name="q" value="` + html.EscapeString(q) + `" placeholder="Search pictures" style="width:100%;max-width:520px;padding:10px 12px;font-size:16px"></form>`)
 	if q == "" {
 		b.WriteString(`<p>Type what you look for, for example <a href="/images?q=apollo+11">apollo 11</a>, <a href="/images?q=hubble+nebula">hubble nebula</a> or <a href="/images?q=mars+rover">mars rover</a>.</p>`)
 	} else if hits, err := nasaSearch(q, 48); err != nil {
@@ -127,6 +130,12 @@ func imagesPage(w http.ResponseWriter, r *http.Request) {
 		b.WriteString(`<div class=ig>`)
 		for _, h := range hits {
 			id := h.Meta.ID
+			if h.Meta.File != "" { // a Wikimedia Commons picture
+				line := "Wikimedia Commons · " + h.Meta.Credit + " · " + h.Meta.License
+				b.WriteString(`<figure><a href="` + html.EscapeString(h.URL) + `" rel="noopener"><img loading=lazy decoding=async alt="` + html.EscapeString(h.Title) + `" src="/images/commons/` + url.PathEscape(h.Meta.File) + `"></a>` +
+					`<figcaption><a href="` + html.EscapeString(h.URL) + `" rel="noopener">` + html.EscapeString(h.Title) + `</a><div class=cr>` + html.EscapeString(line) + `</div></figcaption></figure>`)
+				continue
+			}
 			if !nasaIDRe.MatchString(id) {
 				continue
 			}
@@ -162,7 +171,7 @@ func imagesPage(w http.ResponseWriter, r *http.Request) {
 			b.WriteString(`<figure><a href="` + html.EscapeString(h.URL) + `" rel="noopener"><img loading=lazy decoding=async alt="` + html.EscapeString(h.Title) + `" src="/images/file/` + url.PathEscape(id) + `/small"></a>` +
 				`<figcaption><a href="` + html.EscapeString(h.URL) + `" rel="noopener">` + html.EscapeString(h.Title) + `</a><div class=cr>` + html.EscapeString(line) + `</div></figcaption></figure>`)
 		}
-		b.WriteString(`</div><p style="margin-top:18px;font-size:13px;opacity:.75">Source: NASA Image and Video Library (images.nasa.gov). Credit lines are shown with every picture; the title links to the NASA page of the picture.</p>`)
+		b.WriteString(`</div><p style="margin-top:18px;font-size:13px;opacity:.75">Sources: NASA Image and Video Library (images.nasa.gov) and Wikimedia Commons (public domain and CC0). Credit lines are shown with every picture; the title links to the source page.</p>`)
 	}
 	b.WriteString(`</main>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
