@@ -23,7 +23,7 @@ cage() { # cage <unit name> <longest life in seconds> <argument for darkshot.py>
     -p IPAddressAllow=10.2.0.1 \
     -p NetworkNamespacePath=/run/netns/$ns -p BindReadOnlyPaths="$here/resolv.vpn.conf:/etc/resolv.conf" \
     -p MemoryMax=3000M -p TasksMax=800 -p RuntimeMaxSec="$2" \
-    /usr/bin/python3 -I "$here/darkshot.py" "$3"
+    "$here/shot" "$3"
 }
 if [ "$1" = --serve ]; then # the lasting browser of the queue worker (it keeps the politeness rules itself)
   place=$2 # "de": the browser for the German pages

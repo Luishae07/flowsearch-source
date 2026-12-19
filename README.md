@@ -80,17 +80,19 @@ See [CRAWLING.md](CRAWLING.md) for how open crawling works, for contributors and
 
 ## Screenshots
 
-`darkshot/` takes the screenshots that the web server asks for. It is written in Python (standard library only).
+`darkshot/` takes the screenshots that the web server asks for. It is written in Go (standard library only):
+`CGO_ENABLED=0 go build -o darkshot/shot ./darkshot`.
 
-- `worker.py` watches a queue folder and keeps a Firefox running. It loads up to 5 pages side by side, never two of the same website.
-- `darkshot.py` drives Firefox through geckodriver: dark colour scheme, cookie banners refused or hidden (never accepted), the result as JPEG XL.
+- `shot worker` watches a queue folder and keeps a Firefox running. It loads up to 5 pages side by side, never two of the same website.
+- The browser side drives Firefox through geckodriver: dark colour scheme, cookie banners refused or hidden, the result as JPEG XL.
+- The privacy grades (`shot worker grade`) measure what uBlock Origin blocks, saying yes to cookie banners with Consent-O-Matic.
 - `darkshot.sh` runs the browser locked down, as a throwaway user without access to this machine's files or home network.
 - `vpn.sh` gives the browser its own network namespace, whose only way out is a WireGuard tunnel. If the tunnel is down, nothing gets out.
 
 robots.txt is respected, sites that opted out are not photographed, and bot checks are not solved: the page's own preview picture is used instead.
 
-It needs root, systemd, Firefox ESR, geckodriver, `wg` (WireGuard tools) and a WireGuard configuration in the secrets folder. The uBlock Origin
-add-on is not part of this repository. The paths in these files are those of the reference server.
+It needs root, systemd, Firefox ESR, geckodriver, `wg` (WireGuard tools) and a WireGuard configuration in the secrets folder. The add-ons (uBlock Origin,
+Consent-O-Matic) are not part of this repository. The paths in these files are those of the reference server.
 
 ## Requirements
 
