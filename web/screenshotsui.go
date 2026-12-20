@@ -118,6 +118,26 @@ const shotUICSS = `<style>
 @media(hover:none){.wl-t .in{transform:none}}
 @media(max-width:700px){.wl{--g:8px}.wl-hero{padding-top:16px}.wl-stat{padding:8px 12px}.wl-stat b{font-size:19px}.wl-spark{display:none}.wl-bar{position:static}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.wl-t{transform:none!important}}
+/* the calmer wall: one centred column, names always visible, no tilting */
+.wl{--min:340px;--g:18px;max-width:1680px;margin:0 auto}
+.wl-hero{padding:36px var(--g) 22px;align-items:center}
+.wl-hero::before{background:radial-gradient(600px 240px at 20% 30%,color-mix(in srgb,var(--acc) 16%,transparent),transparent 70%)}
+.wl-hero h1{font-size:clamp(36px,5vw,60px);background:none;color:var(--ink);letter-spacing:-.045em}
+.wl-stats{gap:0;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+.wl-stat{border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:14px 22px}
+.wl-stat+.wl-stat{border-left:1px solid var(--line)}
+.wl-bar{margin:0 var(--g) 22px;border-radius:18px;top:8px;box-shadow:0 12px 32px -22px #000;background:color-mix(in srgb,var(--bg) 82%,transparent)}
+.wl-day{padding:22px 2px 0;font-size:clamp(18px,2vw,23px)}
+.wl-day::after{content:"";flex:1;height:1px;background:var(--line);align-self:center}
+.wl-t{aspect-ratio:16/11;border-radius:14px;border:1px solid var(--line);box-shadow:0 2px 10px -6px #0006;transform:none;transition:transform .2s,box-shadow .2s,border-color .2s}
+.wl-t:hover{transform:translateY(-3px);border-color:var(--acc);box-shadow:0 18px 36px -20px #000}
+.wl-t:hover img.pic,.wl-t:focus-visible img.pic{transform:scale(1.025)}
+.wl-t::after{display:none}
+.wl-t .in{left:0;right:0;bottom:0;transform:none;opacity:1;border:0;border-radius:0;padding:10px 12px;background:var(--card);color:var(--ink);backdrop-filter:none;-webkit-backdrop-filter:none;border-top:1px solid var(--line)}
+.wl-t .in small{color:var(--dim);opacity:1}
+.wl-t img.pic{height:calc(100% - 41px)}
+.wl-grid.feat .wl-t:nth-of-type(1) .in b{font-size:17px}
+@media(max-width:700px){.wl{--g:10px}.wl-hero{padding-top:14px}.wl-hero h1{font-size:34px}.wl-stats{width:100%}.wl-stat{flex:1;padding:9px 10px}.wl-bar{margin-bottom:12px}}
 </style>`
 
 const shotUIJS = `<div class=wv id=wv aria-hidden=true role=dialog aria-label="Picture viewer"><div class=bgp id=wvbg></div><div class=bar id=wvbar></div>
