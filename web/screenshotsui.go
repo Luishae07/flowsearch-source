@@ -137,12 +137,26 @@ const shotUICSS = `<style>
 .wl-t .in small{color:var(--dim);opacity:1}
 .wl-t img.pic{height:calc(100% - 41px)}
 .wl-grid.feat .wl-t:nth-of-type(1) .in b{font-size:17px}
-/* each picture as a little browser window: a title bar with three dots, the page below */
-.wl-t .in{top:0;bottom:auto;height:36px;box-sizing:border-box;padding:0 12px 0 62px;border-top:0;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--card) 82%,var(--line))}
-.wl-t .in::before{content:"";position:absolute;left:13px;top:13px;width:9px;height:9px;border-radius:50%;background:#ff5f57;box-shadow:15px 0 #febc2e,30px 0 #28c840}
-.wl-t .in b{font-size:13px}.wl-t .in small{font-size:11.5px}
-.wl-t img.pic{top:36px;height:calc(100% - 36px)}
-.wl-t .nw,.wl-pig,.wl-h{top:44px}.wl-t .wl-pig~.nw{top:74px}
+/* each picture in a Firefox window: tab strip and address bar with Firefox's own colours and icons (MPL 2.0) */
+.wl-t{--fx-frame:#f0f0f4;--fx-bar:#f9f9fb;--fx-url:#fff;--fx-ink:#15141a;color-scheme:light dark;aspect-ratio:4/3}
+@media(prefers-color-scheme:dark){.wl-t{--fx-frame:#1c1b22;--fx-bar:#2b2a33;--fx-url:#1c1b22;--fx-ink:#fbfbfe}}
+.wl-t .in{top:0;bottom:auto;display:block;padding:0;border:0;background:var(--fx-frame);color:var(--fx-ink)}
+.wl-t .tab{display:flex;align-items:center;gap:7px;width:min(78%,230px);height:28px;margin:0 0 0 6px;padding:5px 9px 0;box-sizing:border-box;position:relative;top:4px;border-radius:6px 6px 0 0;background:var(--fx-bar)}
+.wl-t .tab .wl-fav{width:16px;height:16px;border-radius:3px;top:-3px}
+.wl-t .tab b{flex:1;font-size:12px;font-weight:400;position:relative;top:-3px}
+.wl-t .bar{display:flex;align-items:center;gap:12px;height:36px;margin-top:4px;padding:0 10px;background:var(--fx-bar);border-bottom:1px solid color-mix(in srgb,var(--fx-ink) 14%,transparent)}
+.wl-t .in i{flex:none;display:block;width:13px;height:13px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.wl-t .url{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:26px;padding:0 9px;border-radius:4px;background:var(--fx-url);font-size:12px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fx-ink) 12%,transparent)}
+.wl-t .url span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.wl-t .in .url small{margin-left:auto;font-size:11px;color:var(--fx-ink);opacity:.6}
+.wl-t .in .url i{width:11px;height:11px;opacity:.75}
+.wl-t .bk{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M6.69 2.25 1.22 7.72a.75.75 0 0 0 0 1.06l5.47 5.47 1.06-1.061L3.56 9H15V7.5H3.56l4.19-4.19-1.06-1.06z"/></svg>')}
+.wl-t .fw{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M12.44 9H1V7.5h11.44L8.25 3.31l1.06-1.06 5.47 5.47a.75.75 0 0 1 0 1.06l-5.47 5.47-1.06-1.061L12.44 9z"/></svg>');opacity:.4}
+.wl-t .rl{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M10.707 6 14.7 6l.3-.3 0-3.993a.5.5 0 0 0-.854-.354l-1.459 1.459A6.95 6.95 0 0 0 8 1C4.141 1 1 4.141 1 8s3.141 7 7 7a6.97 6.97 0 0 0 6.968-6.322.626.626 0 0 0-.562-.682.635.635 0 0 0-.682.562A5.726 5.726 0 0 1 8 13.75c-3.171 0-5.75-2.579-5.75-5.75S4.829 2.25 8 2.25a5.71 5.71 0 0 1 3.805 1.445l-1.451 1.451a.5.5 0 0 0 .353.854z"/></svg>')}
+.wl-t .lk{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="m12 7 0-3c0-2.206-1.794-4-4-4S4 1.794 4 4l0 3a2 2 0 0 0-2 2l0 5a2 2 0 0 0 2 2l8 0a2 2 0 0 0 2-2l0-5a2 2 0 0 0-2-2zM5.25 4c0-1.517 1.233-2.75 2.75-2.75S10.75 2.483 10.75 4l0 3-5.5 0 0-3zm7.5 10.15-.6.6-8.3 0-.6-.6 0-5.3.6-.6 8.3 0 .6.6 0 5.3z"/></svg>')}
+.wl-t .xx{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="m9.108 7.776 4.709-4.709a.626.626 0 0 0-.884-.885L8.244 6.871l-.488 0-4.689-4.688a.625.625 0 1 0-.884.885L6.87 7.754l0 .491-4.687 4.687a.626.626 0 0 0 .884.885L7.754 9.13l.491 0 4.687 4.687a.627.627 0 0 0 .885 0 .626.626 0 0 0 0-.885L9.108 8.223l0-.447z"/></svg>')}
+.wl-t .in .tab .xx{width:10px;height:10px;position:relative;top:-3px}
+.wl-t img.pic{top:68px;height:calc(100% - 68px)}
+.wl-t .nw,.wl-pig,.wl-h{top:76px}.wl-t .wl-pig~.nw{top:106px}
 .wl-hero{flex-direction:column;justify-content:center;text-align:center;padding-top:46px}
 .wl-hero h1{font-size:clamp(40px,6vw,72px)}
 .wl-hero::before{background:radial-gradient(700px 260px at 50% 30%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 70%)}
@@ -495,9 +509,13 @@ func shotUICardN(e shotEntry, n int) string {
 	}
 	hue := shotHue(host)
 	fav := fmt.Sprintf(`<span class=wl-fav style="background:hsl(%d 55%% 45%%)">%s<img src="/flowcdn/fav/%s.jxl" alt="" loading=lazy referrerpolicy=no-referrer onerror="this.remove()"></span>`, hue, html.EscapeString(initial), url.PathEscape(host))
+	lock := "" // only for an address that really is https
+	if strings.HasPrefix(shotOpen(e), "https://") {
+		lock = `<i class=lk></i>`
+	}
 	heart := fmt.Sprintf(`<button class=wl-h type=button data-h="%s" aria-label="Save to favourites" title="Save">♡</button>`, html.EscapeString(e.Host))
-	return fmt.Sprintf(`<a class=wl-t style="--h:%d;--n:%d" href="%s" rel="noopener noreferrer" data-img="%s" data-title="%s" data-href="%s" data-open="%s" data-ago="%s" data-h="%s"><img class=pic src="%s" alt="" loading=lazy width=300 height=188>%s%s<span class=in>%s<b>%s</b><small>%s</small></span></a>`,
-		hue, n, href, img, title, href, html.EscapeString(shotOpen(e)), shotAgo(e.At), html.EscapeString(e.Host), img, badge, heart, fav, title, shotAgo(e.At))
+	return fmt.Sprintf(`<a class=wl-t style="--h:%d;--n:%d" href="%s" rel="noopener noreferrer" data-img="%s" data-title="%s" data-href="%s" data-open="%s" data-ago="%s" data-h="%s"><img class=pic src="%s" alt="" loading=lazy width=300 height=188>%s%s<span class=in><span class=tab>%s<b>%s</b><i class=xx></i></span><span class=bar><i class=bk></i><i class=fw></i><i class=rl></i><span class=url>%s<span>%s</span><small>%s</small></span></span></span></a>`,
+		hue, n, href, img, title, href, html.EscapeString(shotOpen(e)), shotAgo(e.At), html.EscapeString(e.Host), img, badge, heart, fav, title, lock, title, shotAgo(e.At))
 }
 
 func shotUICard(e shotEntry) string { return shotUICardN(e, 0) }
