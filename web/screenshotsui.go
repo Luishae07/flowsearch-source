@@ -293,10 +293,12 @@ if(nb)setInterval(()=>{if(document.hidden)return;fetch('/screenshots?count=1').t
 
 // shotImg / shotHref: the picture and the link of one entry (a site's front page, or a single page)
 func shotImg(e shotEntry) string {
+	// the time it was taken is part of the address: a new picture is never hidden by a cached old one
+	v := fmt.Sprintf("?v=%d", e.At.Unix())
 	if e.Key != "" {
-		return "/pshot/" + e.Key + ".jxl"
+		return "/pshot/" + e.Key + ".jxl" + v
 	}
-	return "/shot/" + url.PathEscape(e.Host) + ".jxl"
+	return "/shot/" + url.PathEscape(e.Host) + ".jxl" + v
 }
 
 // shotScore: the privacy score (out of 10) of the site a picture shows, as seen from the US; 0 = not measured yet
