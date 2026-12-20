@@ -38,7 +38,15 @@ const siteCSS = `<style>
 .s2-find input,.s2-find button{height:50px}
 .s2-cards{gap:16px}.s2-cards a{border-radius:18px;transition:transform .18s,box-shadow .18s,border-color .18s}.s2-cards a:hover{transform:translateY(-3px);box-shadow:0 18px 36px -24px #000}
 .s2-cards + h2,.s2-find + h2{margin-top:30px}
-@media(max-width:800px){.s2-facts b{font-size:21px}.s2-facts div{padding:12px 6px}.s2-btns a,.s2-btns button{padding:9px 14px}}
+/* second pass: more room for the picture, a glow, the score in its colour, jump buttons */
+.wrap:has(.s2-hero){max-width:1180px}
+.s2-hero{position:relative;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.s2-hero::before{content:"";position:absolute;inset:-40px -20px;z-index:-1;pointer-events:none;background:radial-gradient(520px 260px at 20% 30%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 70%)}
+.s2-facts .good b{color:#1fa463}.s2-facts .mid b{color:#c98a00}.s2-facts .bad b{color:#d9434e}
+.s2-facts .good{box-shadow:inset 0 -4px 0 #1fa463}.s2-facts .mid{box-shadow:inset 0 -4px 0 #c98a00}.s2-facts .bad{box-shadow:inset 0 -4px 0 #d9434e}
+.s2-jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.s2-jump a{border:1px solid var(--line);border-radius:99px;padding:7px 16px;font-size:14px;color:inherit;text-decoration:none;background:var(--card)}.s2-jump a:hover{border-color:var(--acc)}
+html{scroll-behavior:smooth}[id^=s2-],#privacy{scroll-margin-top:20px}
+@media(max-width:800px){.s2-hero{grid-template-columns:1fr}.s2-facts b{font-size:21px}.s2-facts div{padding:12px 6px}.s2-btns a,.s2-btns button{padding:9px 14px}}
 </style>`
 
 const siteJS = shotJS + `<script>(function(){const bt=document.getElementById('rt'),h=bt.dataset.h,old=bt.textContent;let t0=0;
@@ -150,20 +158,38 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(&b, `<p class=s2-own>%s</p>`, html.EscapeString(clip(about, 300)))
 	}
 	fmt.Fprintf(&b, `<div class=s2-btns><a href="https://%s" target=_blank rel="noopener noreferrer">↗ Open it</a><button type=button id=rt data-h="%s">⟳ New screenshot</button><a href="https://web.archive.org/web/*/%s" target=_blank rel="noopener noreferrer">🕰 Old versions</a><a href="/compare?a=%s">⇆ Compare</a>%s</div></div></div>`, h, h, h, url.QueryEscape(host), sniffButton(h))
-	rating := "–"
+	rating, tone := "–", ""
 	trLoad()
 	if site := trackSite(host); site != "" {
 		if rated := trGet(site); rated != nil {
 			rating = fmt.Sprintf("%v/10", trOut10(rated.Score))
+			switch n := trOut10(rated.Score); { // the same borders as the pigs on the Wall
+			case n >= 9:
+				tone = "good"
+			case n >= 6:
+				tone = "mid"
+			default:
+				tone = "bad"
+			}
 			if rated.EU != nil { // both views side by side, neither replaces the other
 				rating = fmt.Sprintf("🇺🇸 %d · 🇪🇺 %d", trOut10(rated.Score), trOut10(rated.EU.Score))
 			}
 		}
 	}
-	fmt.Fprintf(&b, `<div class=s2-facts><div><b>%s</b><small>pages in the index</small></div><div><b>%s</b><small><a href="#privacy">privacy score</a></small></div><div><b>%s</b><small>screenshot taken</small></div></div>`, commas(pages), rating, cmp.Or(shotAt, "not yet"))
+	fmt.Fprintf(&b, `<div class=s2-facts><div><b>%s</b><small>pages in the index</small></div><div class="%s"><b>%s</b><small><a href="#privacy">privacy score</a></small></div><div><b>%s</b><small>screenshot taken</small></div></div>`, commas(pages), tone, rating, cmp.Or(shotAt, "not yet"))
+	alike := sitesAlike(host)
+	b.WriteString(`<nav class=s2-jump aria-label="Sections of this page">`)
+	if len(listed) > 0 {
+		b.WriteString(`<a href="#s2-pages">📄 Pages</a>`)
+	}
+	b.WriteString(`<a href="#privacy">🐽 Privacy</a>`)
+	if len(alike) > 0 {
+		b.WriteString(`<a href="#s2-alike">👀 Look-alikes</a>`)
+	}
+	b.WriteString(`</nav>`)
 	fmt.Fprintf(&b, `<form class=s2-find method=get action=/search><input name=q required placeholder="Search inside %s" aria-label="Search inside this website"><button>Search</button></form>`, h)
 	if len(listed) > 0 {
-		fmt.Fprintf(&b, `<h2>Pages on %s</h2><div class=s2-cards>`, h)
+		fmt.Fprintf(&b, `<h2 id=s2-pages>Pages on %s</h2><div class=s2-cards>`, h)
 		for i, rec := range listed {
 			if i >= 12 {
 				break
@@ -182,8 +208,8 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 		b.WriteString(`</div>`)
 	}
 	b.WriteString(trackBlock(host))
-	if alike := sitesAlike(host); len(alike) > 0 {
-		b.WriteString(`<h2>Websites that look alike</h2><div class=s2-cards>`)
+	if len(alike) > 0 {
+		b.WriteString(`<h2 id=s2-alike>Websites that look alike</h2><div class=s2-cards>`)
 		for _, other := range alike {
 			fmt.Fprintf(&b, `<a href="/site/%s"><img src="/shot/%s.jxl" alt="" loading=lazy onerror="this.remove()"><div><b>%s</b></div></a>`, url.PathEscape(other), url.PathEscape(other), html.EscapeString(other))
 		}
