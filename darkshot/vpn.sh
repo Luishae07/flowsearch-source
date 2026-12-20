@@ -11,12 +11,20 @@ if [ "$1" = de ]; then ns=darkshot_ch; conf=/srv/secrets/proton_wg_ch.conf; fi
 if [ "$1" = grade-eu ]; then ns=darkshot_eu; conf=/srv/secrets/proton_wg_eu.conf; fi
 # "vpn.sh grade-jp": an exit in Japan, for the privacy grade as a visitor from there gets it
 if [ "$1" = grade-jp ]; then ns=darkshot_jp; conf=/srv/secrets/proton_wg_jp.conf; fi
+# While the US server is down, screenshots (no argument) go out through the Dutch exit: delete the file to go back,
+# then "ip -n darkshot link del wgshot" and start flowsearch-darkshot-grade again.
+if [ -z "$1" ] && [ -e /srv/secrets/us_exit_down ]; then conf=/srv/secrets/proton_wg_eu.conf; fi
 # only one country at a time (one Proton connection): the other tunnels come down first. Callers take turns with the
 # lock /run/flowsearch-vpn.lock.
 for other in darkshot darkshot_ch darkshot_eu darkshot_jp; do
   [ $other = $ns ] || ip -n $other link del wgshot >/dev/null 2>&1 || true
 done
-ip -n $ns link show wgshot >/dev/null 2>&1 && exit 0
+carries() { ip netns exec $ns curl -sf -o /dev/null -m 4 --resolve www.cloudflare.com:443:104.16.123.96 https://www.cloudflare.com/cdn-cgi/trace; }
+# a tunnel that is up stays, but only if traffic gets through it: one that went dead is taken down and made again
+if ip -n $ns link show wgshot >/dev/null 2>&1; then
+  { carries || carries; } && exit 0
+  ip -n $ns link del wgshot
+fi
 ip netns list | grep -q "^$ns\b" || ip netns add $ns
 ip -n $ns link set lo up
 ip link del wgshot 2>/dev/null || true
@@ -33,8 +41,8 @@ for i in $(seq 30); do
   sleep 0.2
 done
 # right after a change of country Proton cuts off secure connections for a few seconds: wait until one gets through
-# (at most about 25 seconds), or the first pages of the batch would fail
-for i in $(seq 8); do
+# (at most about a minute), or the first pages of the batch would fail
+for i in $(seq 20); do
   ip netns exec $ns curl -sf -o /dev/null -m 2 --resolve www.cloudflare.com:443:104.16.123.96 https://www.cloudflare.com/cdn-cgi/trace && break
   sleep 1
 done
