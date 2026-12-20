@@ -303,13 +303,6 @@ func (c *crew) waiting() []string {
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
-// open: a job nobody has answered yet and somebody still waits for.
-func open(job string) bool {
-	info, err := os.Stat(job)
-	base := strings.TrimSuffix(job, ".url")
-	return err == nil && time.Since(info.ModTime()) < patience && !exists(base+".png") && !exists(base+".err")
-}
-
 func worker(args []string) {
 	c := &crew{here: here()}
 	if len(args) == 1 && (args[0] == "de" || args[0] == "grade" || args[0] == "grade-eu") {
@@ -381,12 +374,6 @@ func worker(args []string) {
 				}
 			}
 			jobs, urls = jobs[:n], urls[:n]
-		}
-		// while a person waits at another worker, the background jobs here leave the tunnel to them
-		if len(jobs) > 0 && !someone(jobs[0]) {
-			if urgent, _ := filepath.Glob(shots + "/queue*/0-*.url"); slices.ContainsFunc(urgent, open) {
-				jobs = nil
-			}
 		}
 		if len(jobs) > 0 {
 			started := time.Now()

@@ -60,8 +60,8 @@ func trSubmitter() {
 			if first {
 				setSniffStage(site, "The US browser is loading the page")
 			}
-			look := func(queue string, hurry bool) (*trackRating, error) {
-				raw, err := darkShotFromFirst(queue, "https://"+site, hurry)
+			look := func(queue string) (*trackRating, error) {
+				raw, err := darkShotFromFirst(queue, "https://"+site, first)
 				var seen blockedSeen
 				if err == nil {
 					err = json.Unmarshal(raw, &seen)
@@ -72,30 +72,22 @@ func trSubmitter() {
 				return fromBlocked(site, seen), nil
 			}
 			var eu *trackRating
-			euLook := func() {
+			other := make(chan struct{})
+			go func() { // the EU view at the same time
+				defer close(other)
 				if euGrading() {
 					var err error
-					if eu, err = look("queue-grade-eu", false); err != nil {
+					if eu, err = look("queue-grade-eu"); err != nil {
 						log.Printf("EU privacy grade of %s: %v", site, err)
 					}
 				}
+			}()
+			us, err := look("queue-grade")
+			if first && err == nil {
+				setSniffStage(site, "Counting the trackers")
+				saveGrade(site, us, nil) // the button shows the result now; the EU view is added when it has come (the two share one VPN, one after the other)
 			}
-			// the two visits share one VPN tunnel: for a person the US one goes first and alone, so that its result
-			// shows at once; the EU view is added afterwards
-			other := make(chan struct{})
-			if !first {
-				go func() { defer close(other); euLook() }()
-			}
-			us, err := look("queue-grade", first)
-			if first {
-				if err == nil {
-					setSniffStage(site, "Counting the trackers")
-					saveGrade(site, us, nil)
-					euLook()
-				}
-			} else {
-				<-other
-			}
+			<-other
 			if err != nil {
 				log.Printf("privacy grade of %s: %v", site, err)
 				noteSniffFailure(site, err)
