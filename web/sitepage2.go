@@ -46,22 +46,7 @@ const siteCSS = `<style>
 .s2-facts .good{box-shadow:inset 0 -4px 0 #1fa463}.s2-facts .mid{box-shadow:inset 0 -4px 0 #c98a00}.s2-facts .bad{box-shadow:inset 0 -4px 0 #d9434e}
 .s2-jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.s2-jump a{border:1px solid var(--line);border-radius:99px;padding:7px 16px;font-size:14px;color:inherit;text-decoration:none;background:var(--card)}.s2-jump a:hover{border-color:var(--acc)}
 html{scroll-behavior:smooth}[id^=s2-],#privacy{scroll-margin-top:20px}
-/* third pass: big. The name and buttons on top, the picture across the whole page */
-.wrap:has(.s2-hero){max-width:1500px}
-.s2-hero{display:flex;flex-direction:column-reverse;gap:26px;text-align:center}
-.s2-hero>div:last-child{display:flex;flex-direction:column;align-items:center}
-.s2-hero>.s2-win{width:100%}
-.s2-win .s2-shot img{aspect-ratio:16/9}
-.s2-name{justify-content:center;gap:18px}.s2-name img{width:72px;height:72px;border-radius:18px}.s2-name h1{font-size:clamp(40px,8vw,96px);letter-spacing:-.05em}
-.s2-own{font-size:clamp(17px,1.6vw,22px);max-width:820px}
-.s2-btns{justify-content:center}.s2-btns a,.s2-btns button{font-size:17px;padding:15px 28px}
-.s2-url{font-size:15px;padding:12px 16px}
-.s2-facts div{padding:26px 20px}.s2-facts b{font-size:clamp(30px,4.5vw,56px)}.s2-facts small{font-size:15px}
-.s2-jump{justify-content:center}.s2-jump a{font-size:16px;padding:11px 24px}
-.s2-find input,.s2-find button{height:62px;font-size:18px}
-.s2-cards{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:20px}.s2-cards b{font-size:18px}
-h2[id^=s2-]{font-size:clamp(26px,3vw,38px);letter-spacing:-.03em}
-@media(max-width:800px){.s2-cards{grid-template-columns:1fr}.s2-name img{width:48px;height:48px}.s2-btns a,.s2-btns button{font-size:15px;padding:11px 17px}.s2-facts b{font-size:24px}.s2-facts div{padding:12px 6px}.s2-btns a,.s2-btns button{padding:9px 14px}}
+@media(max-width:800px){.s2-hero{grid-template-columns:1fr}.s2-facts b{font-size:21px}.s2-facts div{padding:12px 6px}.s2-btns a,.s2-btns button{padding:9px 14px}}
 </style>`
 
 const siteJS = shotJS + `<script>(function(){const bt=document.getElementById('rt'),h=bt.dataset.h,old=bt.textContent;let t0=0;
