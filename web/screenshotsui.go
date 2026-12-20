@@ -137,6 +137,17 @@ const shotUICSS = `<style>
 .wl-t .in small{color:var(--dim);opacity:1}
 .wl-t img.pic{height:calc(100% - 41px)}
 .wl-grid.feat .wl-t:nth-of-type(1) .in b{font-size:17px}
+/* each picture as a little browser window: a title bar with three dots, the page below */
+.wl-t .in{top:0;bottom:auto;height:36px;box-sizing:border-box;padding:0 12px 0 62px;border-top:0;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--card) 82%,var(--line))}
+.wl-t .in::before{content:"";position:absolute;left:13px;top:13px;width:9px;height:9px;border-radius:50%;background:#ff5f57;box-shadow:15px 0 #febc2e,30px 0 #28c840}
+.wl-t .in b{font-size:13px}.wl-t .in small{font-size:11.5px}
+.wl-t img.pic{top:36px;height:calc(100% - 36px)}
+.wl-t .nw,.wl-pig,.wl-h{top:44px}.wl-t .wl-pig~.nw{top:74px}
+.wl-hero{flex-direction:column;justify-content:center;text-align:center;padding-top:46px}
+.wl-hero h1{font-size:clamp(40px,6vw,72px)}
+.wl-hero::before{background:radial-gradient(700px 260px at 50% 30%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 70%)}
+.wl-stats{justify-content:center}
+.wl-grid{padding-bottom:10px}
 @media(max-width:700px){.wl{--g:10px}.wl-hero{padding-top:14px}.wl-hero h1{font-size:34px}.wl-stats{width:100%}.wl-stat{flex:1;padding:9px 10px}.wl-bar{margin-bottom:12px}}
 </style>`
 
