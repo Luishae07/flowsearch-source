@@ -169,7 +169,7 @@ func queueTrackRating(host string) {
 	}
 	grdMu.Lock()
 	defer grdMu.Unlock()
-	if r := trRatings[site]; r != nil && r.Method == "ublock" && r.At > 1796723658 /* code addresses count like blocked ones since then */ && (r.EU != nil || !euGrading()) && time.Since(time.Unix(r.At, 0)) < trRefresh { // grades from code alone are measured again
+	if r := trRatings[site]; r != nil && r.Method == "ublock" && r.At > 1796723658 /* code addresses count like blocked ones since then */ && time.Since(time.Unix(r.At, 0)) < trRefresh { // grades from code alone are measured again
 		return
 	}
 	if t, ok := trTried[site]; ok && time.Since(t) < trRetry {

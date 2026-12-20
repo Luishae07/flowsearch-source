@@ -87,23 +87,20 @@ func trSubmitter() {
 					}
 				}
 			}
-			// only one VPN tunnel is up at a time: for a person the US visit goes first and alone, so that its result
-			// shows at once; the other two follow. For the bulk list all three line up together.
-			var others sync.WaitGroup
-			if !first {
-				others.Go(euLook)
-				others.Go(jpLook)
-			}
+			// only one VPN tunnel is up at a time and changing country takes about a minute: grades in the background
+			// stay in the US, the views from the EU and Japan are measured when a person presses the button, after the US one
 			us, err := look("queue-grade")
-			if first && err == nil {
-				setSniffStage(site, "Counting the trackers")
-				saveGrade(site, us, nil)
-				euLook()
-				jpLook()
-			}
-			others.Wait()
 			if err == nil {
-				us.JP = jp
+				if old := trGet(site); old != nil { // an earlier look from there is kept until it is measured again
+					eu, jp, us.JP = old.EU, old.JP, old.JP
+				}
+				if first {
+					setSniffStage(site, "Counting the trackers")
+					saveGrade(site, us, eu)
+					euLook()
+					jpLook()
+					us.JP = jp
+				}
 			}
 			if err != nil {
 				log.Printf("privacy grade of %s: %v", site, err)
