@@ -218,7 +218,7 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 		}
 		b.WriteString(`</div>`)
 	}
-	b.WriteString(siteJS + sniffJS) // sniffJS: resniff.go
+	b.WriteString(siteJS + sniffJS + siteWinJS) // sniffJS: resniff.go, siteWinJS: sitewin.go
 	// what search engines and link previews show: its own title, description, address and picture
 	desc := fmt.Sprintf("%s: %s pages known, with a privacy score and links.", host, commas(pages))
 	if about := cmp.Or(front, own); about != "" {

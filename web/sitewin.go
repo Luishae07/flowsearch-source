@@ -25,6 +25,22 @@ const siteWinCSS = `.s2-ff{--frame:#fcfbff;--bar:#fff;--url:#efedf2;--ink2:#3e31
 .s2-ff .fw{opacity:.4}
 `
 
+// siteWinJS makes the window's buttons do something. The click area is bigger than the little icon.
+const siteWinJS = `<style>.s2-ff i{cursor:pointer;position:relative}.s2-ff.min .s2-shot{display:none}.s2-ff.max .s2-shot img{aspect-ratio:auto}
+.s2-ff .bm.on{background:var(--violet)}.s2-ff .rl.spin{animation:s2spin .8s linear infinite}@keyframes s2spin{to{transform:rotate(360deg)}}</style><script>(()=>{
+const w=document.querySelector('.s2-ff'),rt=document.getElementById('rt');if(!w)return;const h=rt?rt.dataset.h:'';
+const to=id=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth'})};
+const acts={bk:()=>history.back(),fw:()=>history.forward(),rl:()=>{if(rt&&!rt.disabled){rt.click();rt.scrollIntoView({block:'center',behavior:'smooth'})}},
+nt:()=>open('https://'+h,'_blank','noopener,noreferrer'),dn:()=>to('s2-alike'),ex:()=>to('privacy'),mn:()=>to('s2-pages'),
+mi:()=>{w.classList.remove('max');w.classList.toggle('min')},mx:()=>{w.classList.remove('min');w.classList.toggle('max')},
+xx:()=>w.classList.add('min'),bm:i=>navigator.clipboard.writeText(location.href).then(()=>{i.classList.add('on');i.title='Link copied'})};
+const tips={bk:'Back',fw:'Forward',rl:'Take a new screenshot',nt:'Open the website',dn:'Look-alikes',ex:'Privacy grade (uBlock Origin)',mn:'Pages on this website',mi:'Hide the picture',mx:'Show the whole picture',xx:'Hide the picture',bm:'Copy the link to this page'};
+for(const i of w.querySelectorAll('i'))if(tips[i.className])i.title=tips[i.className];
+w.addEventListener('click',e=>{let best=null,near=17;for(const i of w.querySelectorAll('i')){const r=i.getBoundingClientRect(),d=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);if(d<near){near=d;best=i}}
+if(best&&acts[best.classList[0]])acts[best.classList[0]](best);else if(e.target.closest('.tab'))w.classList.remove('min')});
+if(rt)new MutationObserver(()=>w.querySelector('.rl').classList.toggle('spin',rt.disabled)).observe(rt,{attributes:true});
+})()</script>`
+
 // siteWindow opens the window (the screenshot and its closing tag follow). h and fav are already escaped.
 func siteWindow(h, fav string) string {
 	icons := strings.ReplaceAll(strings.Join(winIconRules.FindAllString(shotUICSS, -1), "\n"), ".wl-t ", ".s2-ff ")
