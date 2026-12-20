@@ -71,34 +71,37 @@ func trSubmitter() {
 				}
 				return fromBlocked(site, seen), nil
 			}
-			var eu *trackRating
-			other := make(chan struct{})
-			go func() { // the EU view at the same time
-				defer close(other)
+			var eu, jp *trackRating
+			euLook := func() {
 				if euGrading() {
 					var err error
 					if eu, err = look("queue-grade-eu"); err != nil {
 						log.Printf("EU privacy grade of %s: %v", site, err)
 					}
 				}
-			}()
-			var jp *trackRating
-			japan := make(chan struct{})
-			go func() { // and the view from Japan
-				defer close(japan)
+			}
+			jpLook := func() {
 				if _, err := os.Stat(fsData + "/darkshots/exit-jp.txt"); err == nil {
 					if jp, err = look("queue-grade-jp"); err != nil {
 						log.Printf("Japan privacy grade of %s: %v", site, err)
 					}
 				}
-			}()
+			}
+			// only one VPN tunnel is up at a time: for a person the US visit goes first and alone, so that its result
+			// shows at once; the other two follow. For the bulk list all three line up together.
+			var others sync.WaitGroup
+			if !first {
+				others.Go(euLook)
+				others.Go(jpLook)
+			}
 			us, err := look("queue-grade")
 			if first && err == nil {
 				setSniffStage(site, "Counting the trackers")
-				saveGrade(site, us, nil) // the button shows the result now; the EU view is added when it has come (the two share one VPN, one after the other)
+				saveGrade(site, us, nil)
+				euLook()
+				jpLook()
 			}
-			<-other
-			<-japan
+			others.Wait()
 			if err == nil {
 				us.JP = jp
 			}

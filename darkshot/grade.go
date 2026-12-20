@@ -251,7 +251,7 @@ func gradeTabs(urls []string) []answer {
 				return err
 			}
 		}
-		end := time.Now().Add(40 * time.Second)
+		end := time.Now().Add(28 * time.Second)
 		for open := len(urls); open > 0; time.Sleep(200 * time.Millisecond) {
 			late := time.Now().After(end)
 			for i := range pages {
@@ -317,8 +317,8 @@ func visit(s string, p *page, address string, late bool) (seen map[string]any, r
 			}
 			p.arrived = time.Now() // now give the trackers time to start
 		} else {
-			giveUp := waited >= 18*time.Second
-			if !giveUp && waited >= 6*time.Second {
+			giveUp := waited >= 10*time.Second
+			if !giveUp && waited >= 4*time.Second {
 				var frames []any
 				if err = fox.run(s, &frames, framesJS); err != nil {
 					return
@@ -334,9 +334,9 @@ func visit(s string, p *page, address string, late bool) (seen map[string]any, r
 		}
 	}
 	// trackers often come late; after "accept" many pages load themselves again, so longer then
-	after := 4 * time.Second
+	after := 3 * time.Second
 	if p.agreed {
-		after = 9 * time.Second
+		after = 6 * time.Second
 	}
 	if !late {
 		if p.arrived.IsZero() || !p.looked || time.Since(p.arrived) < after {
