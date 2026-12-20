@@ -283,6 +283,7 @@ func saveGrade(site string, rating, eu *trackRating) {
 	grdMu.Lock()
 	trRatings[site] = rating
 	grdMu.Unlock()
+	purgeSoon(site) // the cached page must show this grade
 	if file, err := os.OpenFile(trackRatingsFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
 		b, _ := json.Marshal(rating)
 		file.Write(append(b, '\n'))

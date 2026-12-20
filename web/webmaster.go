@@ -388,6 +388,7 @@ func takeScreenshotWith(site string, first bool) error {
 		return err
 	}
 	markSavedCopy(fsShots + "/"+site+".wb", saved)
+	purgeSoon(site) // the cached page must show this picture
 	return nil
 }
 

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -98,6 +99,9 @@ func takePageShot(raw string) error {
 		return err
 	}
 	markSavedCopy(pageShotDir+"/"+key+".wb", saved)
+	if u, err := url.Parse(raw); err == nil {
+		purgeSoon(strings.TrimPrefix(u.Hostname(), "www."))
+	}
 	// which address the file belongs to, for the /screenshots page
 	if f, err := os.OpenFile(pageShotDir+"/index.jsonl", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
 		line, _ := json.Marshal(map[string]any{"k": key, "u": raw, "at": time.Now().Unix()})
