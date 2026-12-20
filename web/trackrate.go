@@ -301,7 +301,7 @@ func trackBlock(host string) string {
 			}
 			return fmt.Sprintf("%d found, %s", m.Reqs, map[bool]string{true: "after pressing accept", false: "no accept button found"}[m.Accepted])
 		}
-		fmt.Fprintf(&b, `<div class=pv-two><div>🇺🇸 Seen from the US<b style="color:%s">%d/10</b><small>%s</small></div><div>🇪🇺 Seen from the EU (Poland)<b style="color:%s">%d/10</b><small>%s</small></div></div>`,
+		fmt.Fprintf(&b, `<div class=pv-two><div>🇺🇸 Seen from the US<b style="color:%s">%d/10</b><small>%s</small></div><div>🇪🇺 Seen from the EU (Netherlands)<b style="color:%s">%d/10</b><small>%s</small></div></div>`,
 			trColor10(n), n, seen(r), trColor10(trOut10(r.EU.Score)), trOut10(r.EU.Score), seen(r.EU))
 	}
 	urls :=func(title string, list []string) {

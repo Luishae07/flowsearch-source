@@ -7,7 +7,7 @@ ns=darkshot
 conf=/srv/secrets/proton_wg.conf
 # "vpn.sh de": a second network with a Swiss exit, for the screenshots of the German pages
 if [ "$1" = de ]; then ns=darkshot_ch; conf=/srv/secrets/proton_wg_ch.conf; fi
-# "vpn.sh grade-eu": an exit inside the EU (Poland), for the privacy grade as a visitor from the EU gets it
+# "vpn.sh grade-eu": an exit inside the EU (the Netherlands), for the privacy grade as a visitor from the EU gets it
 if [ "$1" = grade-eu ]; then ns=darkshot_eu; conf=/srv/secrets/proton_wg_eu.conf; fi
 # only one country at a time (one Proton connection): the other tunnels come down first. Callers take turns with the
 # lock /run/flowsearch-vpn.lock.
