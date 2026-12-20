@@ -118,69 +118,6 @@ const shotUICSS = `<style>
 @media(hover:none){.wl-t .in{transform:none}}
 @media(max-width:700px){.wl{--g:8px}.wl-hero{padding-top:16px}.wl-stat{padding:8px 12px}.wl-stat b{font-size:19px}.wl-spark{display:none}.wl-bar{position:static}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.wl-t{transform:none!important}}
-/* the calmer wall: one centred column, names always visible, no tilting */
-.wl{--min:340px;--g:18px;max-width:1680px;margin:0 auto}
-.wl-hero{padding:36px var(--g) 22px;align-items:center}
-.wl-hero::before{background:radial-gradient(600px 240px at 20% 30%,color-mix(in srgb,var(--acc) 16%,transparent),transparent 70%)}
-.wl-hero h1{font-size:clamp(36px,5vw,60px);background:none;color:var(--ink);letter-spacing:-.045em}
-.wl-stats{gap:0;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
-.wl-stat{border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:14px 22px}
-.wl-stat+.wl-stat{border-left:1px solid var(--line)}
-.wl-bar{margin:0 var(--g) 22px;border-radius:18px;top:8px;box-shadow:0 12px 32px -22px #000;background:color-mix(in srgb,var(--bg) 82%,transparent)}
-.wl-day{padding:22px 2px 0;font-size:clamp(18px,2vw,23px)}
-.wl-day::after{content:"";flex:1;height:1px;background:var(--line);align-self:center}
-.wl-t{aspect-ratio:16/11;border-radius:14px;border:1px solid var(--line);box-shadow:0 2px 10px -6px #0006;transform:none;transition:transform .2s,box-shadow .2s,border-color .2s}
-.wl-t:hover{transform:translateY(-3px);border-color:var(--acc);box-shadow:0 18px 36px -20px #000}
-.wl-t:hover img.pic,.wl-t:focus-visible img.pic{transform:scale(1.025)}
-.wl-t::after{display:none}
-.wl-t .in{left:0;right:0;bottom:0;transform:none;opacity:1;border:0;border-radius:0;padding:10px 12px;background:var(--card);color:var(--ink);backdrop-filter:none;-webkit-backdrop-filter:none;border-top:1px solid var(--line)}
-.wl-t .in small{color:var(--dim);opacity:1}
-.wl-t img.pic{height:calc(100% - 41px)}
-.wl-grid.feat .wl-t:nth-of-type(1) .in b{font-size:17px}
-/* each picture in a Firefox window: tab strip and address bar with Firefox's own colours and icons (MPL 2.0) */
-/* Nova's colour values, from Firefox's tokens-shared.css */
-.wl{--nova-violet:#764edd}
-.wl-t{--fx-frame:#fcfbff;--fx-bar:#fff;--fx-url:#efedf2;--fx-ink:#3e315f;color-scheme:light dark;aspect-ratio:4/3}
-@media(prefers-color-scheme:dark){.wl{--nova-violet:#b89cff}.wl-t{--fx-frame:#121114;--fx-bar:#252428;--fx-url:#121114;--fx-ink:#e7e1f8}}
-.wl-t .in{top:0;bottom:auto;display:block;padding:0;border:0;background:var(--fx-frame);color:var(--fx-ink)}
-.wl-t .tab{display:flex;align-items:center;gap:7px;width:min(78%,230px);height:28px;margin:0 0 0 6px;padding:5px 9px 0;box-sizing:border-box;position:relative;top:4px;border-radius:6px 6px 0 0;background:var(--fx-bar)}
-.wl-t .tab .wl-fav{width:16px;height:16px;border-radius:3px;top:-3px}
-.wl-t .tab b{flex:1;font-size:12px;font-weight:400;position:relative;top:-3px}
-.wl-t .bar{display:flex;align-items:center;gap:12px;height:36px;margin-top:4px;padding:0 10px;background:var(--fx-bar);border-bottom:1px solid color-mix(in srgb,var(--fx-ink) 14%,transparent)}
-.wl-t .in i{flex:none;display:block;width:13px;height:13px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-.wl-t .url{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:26px;padding:0 9px;border-radius:4px;background:var(--fx-url);font-size:12px;box-shadow:0 0 0 1px color-mix(in srgb,var(--fx-ink) 12%,transparent)}
-.wl-t .url span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.wl-t .in .url small{margin-left:auto;font-size:11px;color:var(--fx-ink);opacity:.6}
-.wl-t .in .url i{width:11px;height:11px;opacity:.75}
-.wl-t .bk{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M6.055 2.219a.75.75 0 0 1 1.061 1.06L3.145 7.25H14.25a.75.75 0 0 1 0 1.5H3.147l3.97 3.969a.75.75 0 0 1-1.061 1.063L1.513 9.238A1.74 1.74 0 0 1 1 8c0-.467.182-.907.513-1.237z"/></svg>')}
-.wl-t .fw{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8.884 2.218a.75.75 0 0 1 1.061 0l4.543 4.543c.331.33.513.77.513 1.237s-.182.907-.513 1.238l-4.543 4.543a.75.75 0 0 1-.53.22V14a.751.751 0 0 1-.53-1.281L12.85 8.75H1.75a.75.75 0 0 1 0-1.5h11.105L8.884 3.28a.75.75 0 0 1 0-1.061"/></svg>');opacity:.4}
-.wl-t .rl{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M7.49 2a6.48 6.48 0 0 1 4.495 1.807l1.161-1.16a.5.5 0 0 1 .854.354V6.5a.5.5 0 0 1-.5.5H10a.5.5 0 0 1-.353-.854l1.278-1.28a5 5 0 1 0 1.33 5.151.75.75 0 1 1 1.43.456A6.502 6.502 0 0 1 .99 8.5 6.5 6.5 0 0 1 7.49 2"/></svg>')}
-.wl-t .lk{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 0a4 4 0 0 1 4 4v2.312a2.75 2.75 0 0 1 2 2.646v4.084a2.755 2.755 0 0 1-2.415 2.732 28.5 28.5 0 0 1-7.2-.004C3.01 15.594 2 14.409 2 13.042V8.958a2.75 2.75 0 0 1 2-2.645V4a4 4 0 0 1 4-4m0 7.5a27 27 0 0 0-3.396.214A1.255 1.255 0 0 0 3.5 8.958v4.084c0 .63.468 1.163 1.075 1.24a27 27 0 0 0 6.821.004 1.255 1.255 0 0 0 1.104-1.244V8.958c0-.63-.467-1.163-1.074-1.24A27 27 0 0 0 8 7.5m0-6A2.5 2.5 0 0 0 5.5 4v2.111a28.6 28.6 0 0 1 5 0V4A2.5 2.5 0 0 0 8 1.5"/></svg>')}
-.wl-t .xx{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M12.72 3.22a.75.75 0 1 1 1.06 1.06L9.56 8.5l4.22 4.22a.75.75 0 1 1-1.06 1.06L8.5 9.56l-4.22 4.22a.75.75 0 1 1-1.06-1.06L7.44 8.5 3.22 4.28a.75.75 0 1 1 1.06-1.06L8.5 7.44z"/></svg>')}
-/* Nova: rounder, the tab and the address bar as soft pills */
-.wl-t{border-radius:18px}.wl-t .tab{border-radius:12px 12px 0 0}.wl-t .url{border-radius:99px;padding:0 12px}
-.wl-t:hover{border-color:var(--nova-violet)}.wl-t .url .lk{background:var(--nova-violet);opacity:1}
-.wl-t .in .tab .xx{width:10px;height:10px;position:relative;top:-3px}
-/* the whole window: new tab, list of tabs, window buttons, bookmark star, add-ons and the settings menu */
-.wl-t .tabs{display:flex;align-items:center;gap:11px;height:32px;padding-right:10px}
-.wl-t .tabs .tab{flex:0 1 auto;width:min(56%,200px);min-width:0;align-self:flex-start}
-.wl-t .tabs .sp{flex:1}
-.wl-t .in .tabs>i{width:11px;height:11px}
-.wl-t .in .tabs>.mi{-webkit-mask:none;mask:none;height:1.5px}
-.wl-t .in .tabs>.mx{-webkit-mask:none;mask:none;background:none;border:1.5px solid currentColor;border-radius:2px;width:9px;height:9px;box-sizing:border-box}
-.wl-t .bar{gap:9px}
-.wl-t .nt{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 2a.75.75 0 0 1 .75.75v4.5h4.5a.75.75 0 0 1 0 1.5h-4.5v4.5a.75.75 0 0 1-1.5 0v-4.5h-4.5a.75.75 0 0 1 0-1.5h4.5v-4.5A.75.75 0 0 1 8 2"/></svg>')}
-.wl-t .dn{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M12.72 4.883a.75.75 0 0 1 1.062 1.06l-4.544 4.545c-.33.33-.77.512-1.236.512H8c-.467 0-.907-.182-1.237-.512L2.22 5.944a.75.75 0 0 1 1.06-1.061l4.544 4.543a.25.25 0 0 0 .354 0z"/></svg>')}
-.wl-t .mn{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M13.25 11a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5zm0-4a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5zm0-4a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5z"/></svg>')}
-.wl-t .bm{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6.465 1.48c.643-1.314 2.58-1.268 3.137.13h.001l1.184 2.974 3.598.235.134.013c1.364.192 2.031 1.92.957 2.939q-.33.314-.706.63a16 16 0 0 1-2.24 1.575l.855 3.351c.383 1.5-1.219 2.649-2.522 1.92a18 18 0 0 1-2.858-1.988 18 18 0 0 1-1.024.809l-.44.311a18 18 0 0 1-1.394.867c-1.303.73-2.906-.419-2.523-1.918l.852-3.352A16 16 0 0 1 .533 7.772c-1.11-1.053-.362-2.86 1.09-2.953l3.598-.235 1.185-2.973zm1.745.685a.22.22 0 0 0-.41 0L6.44 5.58a.75.75 0 0 1-.648.471l-4.072.265a.22.22 0 0 0-.2.15.2.2 0 0 0-.012.12c.006.029.02.061.057.097l.31.284q.159.144.33.287c.9.758 1.77 1.302 2.495 1.689a.75.75 0 0 1 .373.846l-.996 3.909a.2.2 0 0 0 .003.13.2.2 0 0 0 .074.096.23.23 0 0 0 .259.014c.414-.233.843-.496 1.279-.795l.403-.286q.588-.432 1.073-.854a1.27 1.27 0 0 1 1.58-.074l.094.074.335.284q.345.284.737.57l.402.285q.655.449 1.28.796c.096.054.187.04.26-.014a.2.2 0 0 0 .073-.095.2.2 0 0 0 .003-.13l-.996-3.91a.75.75 0 0 1 .373-.846 14.4 14.4 0 0 0 3.135-2.26l.04-.052a.2.2 0 0 0 .017-.045.2.2 0 0 0-.012-.12.22.22 0 0 0-.2-.15l-4.072-.265a.75.75 0 0 1-.648-.47L8.445 2.757z"/></svg>')}
-.wl-t .ex{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8.625.001a2.5 2.5 0 0 1 2.5 2.5v.603q.708.054 1.463.143A2.75 2.75 0 0 1 15 5.98v6.045a2.76 2.76 0 0 1-2.445 2.734 34 34 0 0 1-7.581.06l-.56-.063A2.755 2.755 0 0 1 2 12.023V10.75a.75.75 0 0 1 .75-.75h1.157c.56 0 1.006-.382 1.078-.826l.013-.117A1 1 0 0 0 4 8H2.75A.75.75 0 0 1 2 7.25V5.977c0-1.369 1.009-2.56 2.393-2.728q.71-.087 1.482-.146V2.5a2.5 2.5 0 0 1 2.5-2.5zm-.25 1.5a1 1 0 0 0-1 1v1.303a.75.75 0 0 1-.708.749c-.737.04-1.436.105-2.093.185A1.24 1.24 0 0 0 3.5 5.977V6.5H4a2.5 2.5 0 0 1 2.467 2.914c-.208 1.275-1.376 2.086-2.56 2.086H3.5v.522c0 .631.475 1.168 1.094 1.243a32.6 32.6 0 0 0 7.783.003l.12-.021a1.255 1.255 0 0 0 1.003-1.224V5.98c0-.633-.474-1.169-1.09-1.243a33 33 0 0 0-2.077-.182.75.75 0 0 1-.708-.75V2.502a1 1 0 0 0-1-1z"/></svg>')}
-.wl-t img.pic{top:68px;height:calc(100% - 68px)}
-.wl-t .nw,.wl-pig,.wl-h{top:76px}.wl-t .wl-pig~.nw{top:106px}
-.wl-hero{flex-direction:column;justify-content:center;text-align:center;padding-top:46px}
-.wl-hero h1{font-size:clamp(40px,6vw,72px)}
-.wl-hero::before{background:radial-gradient(700px 260px at 50% 30%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 70%)}
-.wl-stats{justify-content:center}
-.wl-grid{padding-bottom:10px}
-@media(max-width:700px){.wl{--g:10px}.wl-hero{padding-top:14px}.wl-hero h1{font-size:34px}.wl-stats{width:100%}.wl-stat{flex:1;padding:9px 10px}.wl-bar{margin-bottom:12px}}
 </style>`
 
 const shotUIJS = `<div class=wv id=wv aria-hidden=true role=dialog aria-label="Picture viewer"><div class=bgp id=wvbg></div><div class=bar id=wvbar></div>
@@ -293,12 +230,10 @@ if(nb)setInterval(()=>{if(document.hidden)return;fetch('/screenshots?count=1').t
 
 // shotImg / shotHref: the picture and the link of one entry (a site's front page, or a single page)
 func shotImg(e shotEntry) string {
-	// the time it was taken is part of the address: a new picture is never hidden by a cached old one
-	v := fmt.Sprintf("?v=%d", e.At.Unix())
 	if e.Key != "" {
-		return "/pshot/" + e.Key + ".jxl" + v
+		return "/pshot/" + e.Key + ".jxl"
 	}
-	return "/shot/" + url.PathEscape(e.Host) + ".jxl" + v
+	return "/shot/" + url.PathEscape(e.Host) + ".jxl"
 }
 
 // shotScore: the privacy score (out of 10) of the site a picture shows, as seen from the US; 0 = not measured yet
@@ -498,7 +433,6 @@ func shotAppHTML(v shotView) string {
 	}
 	fmt.Fprintf(&b, `<p class=wl-note>A page gets a screenshot when its result first shows up in a search. Today %d of %d automatic screenshots are used, %d are waiting in line. The pictures are JPEG XL: a browser that supports that format is needed. 🐽 is the privacy score of the site: 10 means no trackers were seen.</p><p class=wl-note>The pictures are small previews of public pages, shown so that sites are easier to find. The pages and their content belong to the sites' owners. A site that asks not to be photographed (robots.txt, noimageindex, nosnippet) is skipped. The owner of a site can have its screenshots deleted in the <a href="/webmaster">webmaster tools</a> or by writing to the address in the <a href="/impressum.txt">Impressum</a>.</p></div>`, v.Taken, v.PerDay, v.Waiting)
 	b.WriteString(shotUIJS)
-	b.WriteString(shotFoxUI) // the buttons of the Firefox windows (foxui.go)
 	return b.String()
 }
 
@@ -530,13 +464,9 @@ func shotUICardN(e shotEntry, n int) string {
 	}
 	hue := shotHue(host)
 	fav := fmt.Sprintf(`<span class=wl-fav style="background:hsl(%d 55%% 45%%)">%s<img src="/flowcdn/fav/%s.jxl" alt="" loading=lazy referrerpolicy=no-referrer onerror="this.remove()"></span>`, hue, html.EscapeString(initial), url.PathEscape(host))
-	lock := "" // only for an address that really is https
-	if strings.HasPrefix(shotOpen(e), "https://") {
-		lock = `<i class=lk></i>`
-	}
 	heart := fmt.Sprintf(`<button class=wl-h type=button data-h="%s" aria-label="Save to favourites" title="Save">♡</button>`, html.EscapeString(e.Host))
-	return fmt.Sprintf(`<a class=wl-t style="--h:%d;--n:%d" href="%s" rel="noopener noreferrer" data-img="%s" data-title="%s" data-href="%s" data-open="%s" data-ago="%s" data-h="%s"><img class=pic src="%s" alt="" loading=lazy width=300 height=188>%s%s<span class=in><span class=tabs><span class=tab>%s<b>%s</b><i class=xx></i></span><i class=nt></i><span class=sp></span><i class=dn></i><i class=mi></i><i class=mx></i><i class=xx></i></span><span class=bar><i class=bk></i><i class=fw></i><i class=rl></i><span class=url>%s<span>%s</span><small>%s</small><i class=bm></i></span><i class=ex></i><i class=mn></i></span></span></a>`,
-		hue, n, href, img, title, href, html.EscapeString(shotOpen(e)), shotAgo(e.At), html.EscapeString(e.Host), img, badge, heart, fav, title, lock, title, shotAgo(e.At))
+	return fmt.Sprintf(`<a class=wl-t style="--h:%d;--n:%d" href="%s" rel="noopener noreferrer" data-img="%s" data-title="%s" data-href="%s" data-open="%s" data-ago="%s" data-h="%s"><img class=pic src="%s" alt="" loading=lazy width=300 height=188>%s%s<span class=in>%s<b>%s</b><small>%s</small></span></a>`,
+		hue, n, href, img, title, href, html.EscapeString(shotOpen(e)), shotAgo(e.At), html.EscapeString(e.Host), img, badge, heart, fav, title, shotAgo(e.At))
 }
 
 func shotUICard(e shotEntry) string { return shotUICardN(e, 0) }
