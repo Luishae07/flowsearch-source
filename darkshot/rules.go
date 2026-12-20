@@ -42,7 +42,7 @@ func init() {
 	if grade { // the privacy grades have their own name (both exits)
 		agent = strings.Replace(agent, "FlowsearchShot/1.0", "FlowsearchTrackerSniffer/1.0", 1)
 		if place == "grade-eu" { // the Dutch one: "Snuffelaar" is Dutch for sniffer
-			agent = strings.Replace(agent, "FlowsearchTrackerSniffer/1.0 (+", "FlowsearchTrackerSniffer-NL/1.0 (Snuffelaar; Stroopwafel-powered; +", 1)
+			agent = strings.Replace(agent, "FlowsearchTrackerSniffer/1.0 (+", "FlowsearchTrackerSniffer-NL/1.0 (Snuffelaar; Aangedreven door koekjes; +", 1)
 		}
 	}
 }

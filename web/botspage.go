@@ -86,7 +86,7 @@ Disallow: /</pre></section>
 <p>Opens a website's front page and notes which other servers it loads things from, to give the site a <a href="/privacy">privacy grade</a>. It reads no personal data, fills in nothing and keeps no copy of the page.</p>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer/1.0 (+https://flowsearch.org/bots)</pre>
 <p>Its Dutch cousin, who looks at the page as a visitor from the EU:</p>
-<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer-NL/1.0 (Snuffelaar; Stroopwafel-powered; +https://flowsearch.org/bots)</pre></section>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer-NL/1.0 (Snuffelaar; Aangedreven door koekjes; +https://flowsearch.org/bots)</pre></section>
 
 <section id=whisperer><h2>🤫 FlowsearchRobotsWhisperer</h2><p>Reads a website's <code>robots.txt</code>, only when its owner presses "Scan now" in our <a href="/webmaster">webmaster tools</a>, through the Swiss exit of Proton VPN.</p>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (compatible; FlowsearchRobotsWhisperer/1.0; +https://flowsearch.org/bots)</pre></section>
