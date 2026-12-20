@@ -270,21 +270,29 @@ func trackBlock(host string) string {
 	n := trOut10(r.Score)
 	var b strings.Builder
 	b.WriteString(privHead())
-	fmt.Fprintf(&b, `<div class=ft-box><div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><b style="font-size:40px;line-height:1;color:%s">%d/10</b><span>privacy score <span style="color:var(--dim)">(10 means no trackers seen, 1 means very many)</span></span></div>`, trColor10(n), n)
-	fmt.Fprintf(&b, `<p style="margin:12px 0 4px">The front page talks to: <b>%s</b>.</p>`, html.EscapeString(trWhat(r)))
+	b.WriteString(`<style>.pv{padding:22px 24px;border-radius:20px}.pv-top{display:flex;align-items:center;gap:22px;flex-wrap:wrap}` +
+		`.pv-ring{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--n)*36deg),color-mix(in srgb,var(--line) 70%,transparent) 0)}` +
+		`.pv-ring b{width:90px;height:90px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-size:30px;color:var(--c)}` +
+		`.pv-say{flex:1;min-width:220px}.pv-say p{margin:0 0 6px;font-size:18px}.pv-say small{color:var(--dim)}` +
+		`.pv-chips{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 6px}.pv-chips span{border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px}.pv-chips small{color:var(--dim);margin-left:6px}` +
+		`.pv-chips .ad{border-color:#d9434e;background:color-mix(in srgb,#d9434e 12%,transparent)}.pv-chips .tr{border-color:#c98a00;background:color-mix(in srgb,#c98a00 12%,transparent)}` +
+		`.pv-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}.pv-two div{border:1px solid var(--line);border-radius:14px;padding:14px 16px}.pv-two b{display:block;font-size:28px}.pv-two small{color:var(--dim)}` +
+		`.pv details{margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:10px 14px}</style>`)
+	fmt.Fprintf(&b, `<div class="ft-box pv"><div class=pv-top><div class=pv-ring style="--c:%s;--n:%d"><b>%d/10</b></div><div class=pv-say><p>The front page talks to: <b>%s</b>.</p><small>Privacy score: 10 means no trackers seen, 1 means very many.</small></div></div>`,
+		trColor10(n), n, n, html.EscapeString(trWhat(r)))
 	if len(r.Names) > 0 {
-		b.WriteString(`<ul style="margin:6px 0 8px;padding-left:20px">`)
+		b.WriteString(`<div class=pv-chips>`)
 		for i, nm := range r.Names {
-			kind := "tracking"
+			kind, cls := "tracking", "tr"
 			if i < r.Ads {
-				kind = "advertising"
+				kind, cls = "advertising", "ad"
 			}
 			if r.Method == "ublock" && trWeight(nm) == 3 {
 				kind += " · heavy"
 			}
-			fmt.Fprintf(&b, `<li>%s <span style="color:var(--dim)">%s</span></li>`, html.EscapeString(nm), kind)
+			fmt.Fprintf(&b, `<span class=%s>%s<small>%s</small></span>`, cls, html.EscapeString(nm), kind)
 		}
-		b.WriteString(`</ul>`)
+		b.WriteString(`</div>`)
 	}
 	if r.EU != nil {
 		seen := func(m *trackRating) string { // "10 blocked, accept pressed"
@@ -293,7 +301,8 @@ func trackBlock(host string) string {
 			}
 			return fmt.Sprintf("%d found, %s", m.Reqs, map[bool]string{true: "after pressing accept", false: "no accept button found"}[m.Accepted])
 		}
-		fmt.Fprintf(&b, `<p style="margin:10px 0 4px">🇺🇸 Seen from the US: <b>%d/10</b> (%s)<br>🇪🇺 Seen from the EU (Poland): <b>%d/10</b> (%s)</p>`, n, seen(r), trOut10(r.EU.Score), seen(r.EU))
+		fmt.Fprintf(&b, `<div class=pv-two><div>🇺🇸 Seen from the US<b style="color:%s">%d/10</b><small>%s</small></div><div>🇪🇺 Seen from the EU (Poland)<b style="color:%s">%d/10</b><small>%s</small></div></div>`,
+			trColor10(n), n, seen(r), trColor10(trOut10(r.EU.Score)), trOut10(r.EU.Score), seen(r.EU))
 	}
 	urls :=func(title string, list []string) {
 		if len(list) == 0 {
