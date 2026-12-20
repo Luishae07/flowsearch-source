@@ -138,8 +138,10 @@ const shotUICSS = `<style>
 .wl-t img.pic{height:calc(100% - 41px)}
 .wl-grid.feat .wl-t:nth-of-type(1) .in b{font-size:17px}
 /* each picture in a Firefox window: tab strip and address bar with Firefox's own colours and icons (MPL 2.0) */
-.wl-t{--fx-frame:#f0f0f4;--fx-bar:#f9f9fb;--fx-url:#fff;--fx-ink:#15141a;color-scheme:light dark;aspect-ratio:4/3}
-@media(prefers-color-scheme:dark){.wl-t{--fx-frame:#1c1b22;--fx-bar:#2b2a33;--fx-url:#1c1b22;--fx-ink:#fbfbfe}}
+/* Nova's colour values, from Firefox's tokens-shared.css */
+.wl{--nova-violet:#764edd}
+.wl-t{--fx-frame:#fcfbff;--fx-bar:#fff;--fx-url:#efedf2;--fx-ink:#3e315f;color-scheme:light dark;aspect-ratio:4/3}
+@media(prefers-color-scheme:dark){.wl{--nova-violet:#b89cff}.wl-t{--fx-frame:#121114;--fx-bar:#252428;--fx-url:#121114;--fx-ink:#e7e1f8}}
 .wl-t .in{top:0;bottom:auto;display:block;padding:0;border:0;background:var(--fx-frame);color:var(--fx-ink)}
 .wl-t .tab{display:flex;align-items:center;gap:7px;width:min(78%,230px);height:28px;margin:0 0 0 6px;padding:5px 9px 0;box-sizing:border-box;position:relative;top:4px;border-radius:6px 6px 0 0;background:var(--fx-bar)}
 .wl-t .tab .wl-fav{width:16px;height:16px;border-radius:3px;top:-3px}
@@ -156,6 +158,7 @@ const shotUICSS = `<style>
 .wl-t .xx{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M12.72 3.22a.75.75 0 1 1 1.06 1.06L9.56 8.5l4.22 4.22a.75.75 0 1 1-1.06 1.06L8.5 9.56l-4.22 4.22a.75.75 0 1 1-1.06-1.06L7.44 8.5 3.22 4.28a.75.75 0 1 1 1.06-1.06L8.5 7.44z"/></svg>')}
 /* Nova: rounder, the tab and the address bar as soft pills */
 .wl-t{border-radius:18px}.wl-t .tab{border-radius:12px 12px 0 0}.wl-t .url{border-radius:99px;padding:0 12px}
+.wl-t:hover{border-color:var(--nova-violet)}.wl-t .url .lk{background:var(--nova-violet);opacity:1}
 .wl-t .in .tab .xx{width:10px;height:10px;position:relative;top:-3px}
 .wl-t img.pic{top:68px;height:calc(100% - 68px)}
 .wl-t .nw,.wl-pig,.wl-h{top:76px}.wl-t .wl-pig~.nw{top:106px}
