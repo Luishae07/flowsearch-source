@@ -496,6 +496,7 @@ func shotAppHTML(v shotView) string {
 	}
 	fmt.Fprintf(&b, `<p class=wl-note>A page gets a screenshot when its result first shows up in a search. Today %d of %d automatic screenshots are used, %d are waiting in line. The pictures are JPEG XL: a browser that supports that format is needed. 🐽 is the privacy score of the site: 10 means no trackers were seen.</p><p class=wl-note>The pictures are small previews of public pages, shown so that sites are easier to find. The pages and their content belong to the sites' owners. A site that asks not to be photographed (robots.txt, noimageindex, nosnippet) is skipped. The owner of a site can have its screenshots deleted in the <a href="/webmaster">webmaster tools</a> or by writing to the address in the <a href="/impressum.txt">Impressum</a>.</p></div>`, v.Taken, v.PerDay, v.Waiting)
 	b.WriteString(shotUIJS)
+	b.WriteString(shotFoxUI) // the buttons of the Firefox windows (foxui.go)
 	return b.String()
 }
 
