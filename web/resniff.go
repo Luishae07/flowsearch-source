@@ -98,6 +98,10 @@ func apiResniff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !shotPass(r) { // shotguard.go
+		if shotRepeat(r) { // the same request a second time: the first one starts the work, this one only waits for it
+			say("running", "In line.")
+			return
+		}
 		w.WriteHeader(http.StatusForbidden)
 		say("failed", "The check was not passed.")
 		return
