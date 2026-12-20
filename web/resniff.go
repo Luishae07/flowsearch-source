@@ -97,11 +97,7 @@ func apiResniff(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if !shotPass(r) { // shotguard.go
-		if shotRepeat(r) { // the same request a second time: the first one starts the work, this one only waits for it
-			say("running", "In line.")
-			return
-		}
+	if !shotPassShared(r) { // shottwice.go, shotguard.go
 		w.WriteHeader(http.StatusForbidden)
 		say("failed", "The check was not passed.")
 		return
@@ -124,6 +120,14 @@ func apiResniff(w http.ResponseWriter, r *http.Request) {
 	// only sites Flowsearch knows: the button is not a way to send our browser anywhere
 	if ix.HostPagesAny(site)+ix.HostPagesAny("www."+site) == 0 && trGet(site) == nil {
 		say("failed", "That website is not in Flowsearch.")
+		return
+	}
+	// already in line a moment ago (the second copy of the request): not twice
+	sniffMu.Lock()
+	just, waiting := sniffAsked[site]
+	sniffMu.Unlock()
+	if waiting && time.Since(just) < 30*time.Second {
+		say("running", "In line.")
 		return
 	}
 	select {
