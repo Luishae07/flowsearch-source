@@ -24,6 +24,21 @@ const siteCSS = `<style>
 .s2-find{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px}.s2-find input{flex:1;min-width:200px;height:46px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:16px;padding:0 20px}.s2-find button{height:46px;padding:0 22px;border:0;border-radius:99px;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:700;cursor:pointer}
 .s2-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:0 0 24px}.s2-cards a{display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);color:inherit;text-decoration:none}.s2-cards a:hover{border-color:var(--acc)}.s2-cards img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top}.s2-cards div{padding:11px 14px}.s2-cards b{display:block;overflow-wrap:anywhere;line-height:1.35}.s2-cards span{display:block;color:var(--dim);font-size:13.5px;margin-top:5px;overflow-wrap:anywhere}.s2-cards small{display:block;color:var(--dim);font-size:12px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:800px){.s2-hero{grid-template-columns:1fr;gap:12px}.s2-facts{grid-template-columns:1fr 1fr}.s2-cards{grid-template-columns:1fr}.s2-find button{width:100%}}
+/* the calmer look: the picture in a window, one strip of numbers, soft cards */
+.s2-hero{gap:30px;margin:8px 0 22px}
+.s2-win{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card);box-shadow:0 26px 60px -34px #000}
+.s2-url{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);color:var(--dim);font-size:13px}
+.s2-url span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:color-mix(in srgb,var(--line) 45%,transparent);border-radius:99px;padding:4px 14px}
+.s2-win .s2-shot img{border:0;border-radius:0}.s2-win .s2-shot .ft-box{aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;margin:0;border:0}
+.s2-name img{width:44px;height:44px;border-radius:12px}.s2-name h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.035em;line-height:1.05}
+.s2-own{font-size:15.5px}
+.s2-btns a,.s2-btns button{transition:transform .15s,border-color .15s}.s2-btns a:hover,.s2-btns button:hover{transform:translateY(-1px);border-color:var(--acc)}
+.s2-facts{gap:0;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden;grid-template-columns:repeat(3,1fr)}
+.s2-facts div{border:0;border-radius:0;background:none;padding:16px 20px;text-align:center}.s2-facts div+div{border-left:1px solid var(--line)}.s2-facts b{font-size:28px;letter-spacing:-.02em}
+.s2-find input,.s2-find button{height:50px}
+.s2-cards{gap:16px}.s2-cards a{border-radius:18px;transition:transform .18s,box-shadow .18s,border-color .18s}.s2-cards a:hover{transform:translateY(-3px);box-shadow:0 18px 36px -24px #000}
+.s2-cards + h2,.s2-find + h2{margin-top:30px}
+@media(max-width:800px){.s2-facts b{font-size:21px}.s2-facts div{padding:12px 6px}.s2-btns a,.s2-btns button{padding:9px 14px}}
 </style>`
 
 const siteJS = shotJS + `<script>(function(){const bt=document.getElementById('rt'),h=bt.dataset.h,old=bt.textContent;let t0=0;
@@ -124,13 +139,13 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 	}
 	h, p := html.EscapeString(host), url.PathEscape(host)
 	var b strings.Builder
-	b.WriteString(siteCSS + `<div class=s2-hero><div class=s2-shot>`)
+	b.WriteString(siteCSS + `<div class=s2-hero><div class=s2-win><div class=s2-url><span>` + h + `</span></div><div class=s2-shot>`)
 	if shotAt != "" { // JPEG XL for browsers that can show it, WebP for the rest and for Google
 		fmt.Fprintf(&b, `<picture><source type="image/jxl" srcset="/shot/%s.jxl"><img src="/shot/%s.webp" alt="Screenshot of the front page of %s"></picture>`, p, p, h)
 	} else {
 		b.WriteString(`<div class=ft-box>There is no screenshot of this website yet.</div>`)
 	}
-	fmt.Fprintf(&b, `</div><div><div class=s2-name><img src="/flowcdn/fav/%s.jxl" alt="" onerror="this.remove()"><h1>%s</h1></div>`, p, h)
+	fmt.Fprintf(&b, `</div></div><div><div class=s2-name><img src="/flowcdn/fav/%s.jxl" alt="" onerror="this.remove()"><h1>%s</h1></div>`, p, h)
 	if about := cmp.Or(front, own); about != "" {
 		fmt.Fprintf(&b, `<p class=s2-own>%s</p>`, html.EscapeString(clip(about, 300)))
 	}
