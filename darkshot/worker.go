@@ -329,7 +329,7 @@ func worker(args []string) {
 	release()
 	idle, limit := 120*time.Second, tabs
 	if strings.HasPrefix(c.place, "grade") {
-		idle, limit = 600*time.Second, 10
+		idle, limit = 600*time.Second, 14
 	}
 	used, tried := time.Now(), time.Time{}
 	for {
