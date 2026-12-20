@@ -173,6 +173,9 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 			}
 			if rated.EU != nil { // both views side by side, neither replaces the other
 				rating = fmt.Sprintf("🇺🇸 %d · 🇪🇺 %d", trOut10(rated.Score), trOut10(rated.EU.Score))
+				if rated.JP != nil {
+					rating += fmt.Sprintf(" · 🇯🇵 %d", trOut10(rated.JP.Score))
+				}
 			}
 		}
 	}

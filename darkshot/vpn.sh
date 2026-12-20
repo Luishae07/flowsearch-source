@@ -9,9 +9,11 @@ conf=/srv/secrets/proton_wg.conf
 if [ "$1" = de ]; then ns=darkshot_ch; conf=/srv/secrets/proton_wg_ch.conf; fi
 # "vpn.sh grade-eu": an exit inside the EU (the Netherlands), for the privacy grade as a visitor from the EU gets it
 if [ "$1" = grade-eu ]; then ns=darkshot_eu; conf=/srv/secrets/proton_wg_eu.conf; fi
+# "vpn.sh grade-jp": an exit in Japan, for the privacy grade as a visitor from there gets it
+if [ "$1" = grade-jp ]; then ns=darkshot_jp; conf=/srv/secrets/proton_wg_jp.conf; fi
 # only one country at a time (one Proton connection): the other tunnels come down first. Callers take turns with the
 # lock /run/flowsearch-vpn.lock.
-for other in darkshot darkshot_ch darkshot_eu; do
+for other in darkshot darkshot_ch darkshot_eu darkshot_jp; do
   [ $other = $ns ] || ip -n $other link del wgshot >/dev/null 2>&1 || true
 done
 ip -n $ns link show wgshot >/dev/null 2>&1 && exit 0
@@ -29,4 +31,10 @@ for i in $(seq 30); do
   t=$(ip netns exec $ns wg show wgshot latest-handshakes | awk '{print $2}')
   [ "${t:-0}" != 0 ] && break
   sleep 0.2
+done
+# right after a change of country Proton cuts off secure connections for a few seconds: wait until one gets through
+# (at most about 25 seconds), or the first pages of the batch would fail
+for i in $(seq 8); do
+  ip netns exec $ns curl -sf -o /dev/null -m 2 --resolve www.cloudflare.com:443:104.16.123.96 https://www.cloudflare.com/cdn-cgi/trace && break
+  sleep 1
 done

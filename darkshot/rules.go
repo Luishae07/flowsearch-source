@@ -44,6 +44,9 @@ func init() {
 		if place == "grade-eu" { // the Dutch one: "Snuffelaar" is Dutch for sniffer
 			agent = strings.Replace(agent, "FlowsearchTrackerSniffer/1.0 (+", "FlowsearchTrackerSniffer-NL/1.0 (Snuffelaar; Aangedreven door koekjes; +", 1)
 		}
+		if place == "grade-jp" { // the Japanese one: "kunkun" is the sound of sniffing
+			agent = strings.Replace(agent, "FlowsearchTrackerSniffer/1.0 (+", "FlowsearchTrackerSniffer-JP/1.0 (Kunkun; Onigiri-powered; +", 1)
+		}
 	}
 }
 

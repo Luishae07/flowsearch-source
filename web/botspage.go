@@ -55,7 +55,7 @@ html{scroll-behavior:smooth}.bx section:target{border-color:var(--acc);box-shado
 <tr style="border-bottom:1px solid var(--line)"><th>Robot</th><th>When it comes</th><th>From</th><th>robots.txt name to block</th></tr>
 <tr><td>🕷️ MySearchBot</td><td>crawling for the search</td><td>Scrapy Cloud</td><td><code>MySearchBot</code></td></tr>
 <tr><td>📸 FlowsearchShot</td><td>a preview picture is wanted</td><td>🇺🇸 / 🇨🇭 VPN</td><td><code>FlowsearchShot</code></td></tr>
-<tr><td>🐽 TrackerSniffer</td><td>a privacy score is measured</td><td>🇺🇸 + 🇳🇱 VPN</td><td><code>FlowsearchTrackerSniffer</code></td></tr>
+<tr><td>🐽 TrackerSniffer</td><td>a privacy score is measured</td><td>🇺🇸 + 🇳🇱 + 🇯🇵 VPN</td><td><code>FlowsearchTrackerSniffer</code></td></tr>
 <tr><td>🤫 RobotsWhisperer</td><td>only when an owner presses "Scan now"</td><td>🇨🇭 VPN</td><td>reads robots.txt itself</td></tr>
 <tr><td>🔭 SitemapScout</td><td>only when an owner presses "Scan now"</td><td>🇨🇭 VPN</td><td>asked for by the owner</td></tr>
 </table></section>
@@ -86,7 +86,9 @@ Disallow: /</pre></section>
 <p>Opens a website's front page and notes which other servers it loads things from, to give the site a <a href="/privacy">privacy grade</a>. It reads no personal data, fills in nothing and keeps no copy of the page.</p>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer/1.0 (+https://flowsearch.org/bots)</pre>
 <p>Its Dutch cousin, who looks at the page as a visitor from the EU:</p>
-<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer-NL/1.0 (Snuffelaar; Aangedreven door koekjes; +https://flowsearch.org/bots)</pre></section>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer-NL/1.0 (Snuffelaar; Aangedreven door koekjes; +https://flowsearch.org/bots)</pre>
+<p>And its Japanese cousin:</p>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer-JP/1.0 (Kunkun; Onigiri-powered; +https://flowsearch.org/bots)</pre></section>
 
 <section id=whisperer><h2>🤫 FlowsearchRobotsWhisperer</h2><p>Reads a website's <code>robots.txt</code>, only when its owner presses "Scan now" in our <a href="/webmaster">webmaster tools</a>, through the Swiss exit of Proton VPN.</p>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (compatible; FlowsearchRobotsWhisperer/1.0; +https://flowsearch.org/bots)</pre></section>
@@ -178,7 +180,7 @@ func botsLive() string {
 // botsAddresses:the VPN exits as the screenshot workers last saw them (darkshot/worker.py writes the files).
 func botsAddresses() string {
 	var b strings.Builder
-	for _, e := range []struct{ file, who string }{{"us", "FlowsearchShot and FlowsearchTrackerSniffer"}, {"ch", "FlowsearchShot-CH (German pages), FlowsearchRobotsWhisperer and FlowsearchSitemapScout"}, {"eu", "FlowsearchTrackerSniffer (the grade seen from the EU)"}} {
+	for _, e := range []struct{ file, who string }{{"us", "FlowsearchShot and FlowsearchTrackerSniffer"}, {"ch", "FlowsearchShot-CH (German pages), FlowsearchRobotsWhisperer and FlowsearchSitemapScout"}, {"eu", "FlowsearchTrackerSniffer (the grade seen from the EU)"}, {"jp", "FlowsearchTrackerSniffer (the grade seen from Japan)"}} {
 		path := fsData + "/darkshots/exit-" + e.file + ".txt"
 		raw, err := os.ReadFile(path)
 		info, err2 := os.Stat(path)
@@ -186,7 +188,7 @@ func botsAddresses() string {
 		if err != nil || err2 != nil || len(f) == 0 || net.ParseIP(f[0]) == nil {
 			continue
 		}
-		country := map[string]string{"US": "United States", "CH": "Switzerland", "NL": "Netherlands", "PL": "Poland"}[f[len(f)-1]]
+		country := map[string]string{"US": "United States", "CH": "Switzerland", "NL": "Netherlands", "JP": "Japan","PL": "Poland"}[f[len(f)-1]]
 		fmt.Fprintf(&b, `<li><code>%s</code> %s: %s <small>(seen %s)</small></li>`, f[0], country, e.who, info.ModTime().UTC().Format("2 January 2006, 15:04 UTC"))
 	}
 	if b.Len() == 0 {

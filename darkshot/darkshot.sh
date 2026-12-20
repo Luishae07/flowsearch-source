@@ -7,6 +7,7 @@ cage() { # cage <unit name> <longest life in seconds> <argument for darkshot.py>
   ns=darkshot
   [ "$place" = de ] && ns=darkshot_ch
   [ "$place" = grade-eu ] && ns=darkshot_eu
+  [ "$place" = grade-jp ] && ns=darkshot_jp
   # this connection's own addresses (looked up now, outside the VPN): a page that shows them gets no picture
   mine="$(curl -4 -s -m 10 https://ipinfo.io/ip || true) $(curl -6 -s -m 10 https://v6.ipinfo.io/ip 2>/dev/null || true)"
   # kept in a file only root can read: if the lookup fails next time, the last known addresses are used

@@ -49,6 +49,7 @@ type trackRating struct {
 	CodeURLs    []string `json:"code_urls,omitempty"`    // full addresses in the code, of the companies above
 	// EU: the same page as a visitor from the EU got it (nil: not measured from there)
 	EU *trackRating `json:"eu,omitempty"`
+	JP *trackRating `json:"jp,omitempty"` // and as a visitor from Japan
 }
 
 var (
@@ -304,6 +305,13 @@ func trackBlock(host string) string {
 		fmt.Fprintf(&b, `<div class=pv-two><div>🇺🇸 Seen from the US<b style="color:%s">%d/10</b><small>%s</small></div><div>🇪🇺 Seen from the EU (Netherlands)<b style="color:%s">%d/10</b><small>%s</small></div></div>`,
 			trColor10(n), n, seen(r), trColor10(trOut10(r.EU.Score)), trOut10(r.EU.Score), seen(r.EU))
 	}
+	if r.JP != nil {
+		found := html.EscapeString(trWhat(r.JP))
+		if r.JP.Method == "ublock" {
+			found = fmt.Sprintf("%d found, %s", r.JP.Reqs, map[bool]string{true: "after pressing accept", false: "no accept button found"}[r.JP.Accepted])
+		}
+		fmt.Fprintf(&b, `<div class=pv-two><div>🇯🇵 Seen from Japan<b style="color:%s">%d/10</b><small>%s</small></div></div>`, trColor10(trOut10(r.JP.Score)), trOut10(r.JP.Score), found)
+	}
 	urls :=func(title string, list []string) {
 		if len(list) == 0 {
 			return
@@ -315,6 +323,9 @@ func trackBlock(host string) string {
 		b.WriteString(`</ul></details>`)
 	}
 	urls("🇺🇸 Tracker addresses, seen from the US", append(append([]string{}, r.BlockedURLs...), r.CodeURLs...))
+	if r.JP != nil {
+		urls("🇯🇵 Tracker addresses, seen from Japan", append(append([]string{}, r.JP.BlockedURLs...), r.JP.CodeURLs...))
+	}
 	if r.EU != nil {
 		urls("🇪🇺 Tracker addresses, seen from the EU", append(append([]string{}, r.EU.BlockedURLs...), r.EU.CodeURLs...))
 	}

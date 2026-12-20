@@ -118,6 +118,8 @@ func (c *crew) noteExit() {
 		ns, name = "darkshot_ch", "ch"
 	case "grade-eu":
 		ns, name = "darkshot_eu", "eu"
+	case "grade-jp":
+		ns, name = "darkshot_jp", "jp"
 	}
 	var args []string
 	if name != "us" {
@@ -302,10 +304,9 @@ func (c *crew) waiting() []string {
 }
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
-
 func worker(args []string) {
 	c := &crew{here: here()}
-	if len(args) == 1 && (args[0] == "de" || args[0] == "grade" || args[0] == "grade-eu") {
+	if len(args) == 1 && (args[0] == "de" || args[0] == "grade" || args[0] == "grade-eu" || args[0] == "grade-jp") {
 		c.place = args[0] // their own queue and browser
 	}
 	suffix := ""
@@ -317,6 +318,9 @@ func worker(args []string) {
 	c.last = shots + "/last"
 	if c.place == "grade-eu" {
 		c.last += "-eu" // US and EU look at a site together
+	}
+	if c.place == "grade-jp" {
+		c.last += "-jp"
 	}
 	os.MkdirAll(c.queue, 0o755)
 	os.MkdirAll(c.last, 0o755)

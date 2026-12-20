@@ -82,12 +82,26 @@ func trSubmitter() {
 					}
 				}
 			}()
+			var jp *trackRating
+			japan := make(chan struct{})
+			go func() { // and the view from Japan
+				defer close(japan)
+				if _, err := os.Stat(fsData + "/darkshots/exit-jp.txt"); err == nil {
+					if jp, err = look("queue-grade-jp"); err != nil {
+						log.Printf("Japan privacy grade of %s: %v", site, err)
+					}
+				}
+			}()
 			us, err := look("queue-grade")
 			if first && err == nil {
 				setSniffStage(site, "Counting the trackers")
 				saveGrade(site, us, nil) // the button shows the result now; the EU view is added when it has come (the two share one VPN, one after the other)
 			}
 			<-other
+			<-japan
+			if err == nil {
+				us.JP = jp
+			}
 			if err != nil {
 				log.Printf("privacy grade of %s: %v", site, err)
 				noteSniffFailure(site, err)
