@@ -147,7 +147,7 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 	}
 	h, p := html.EscapeString(host), url.PathEscape(host)
 	var b strings.Builder
-	b.WriteString(siteCSS + `<div class=s2-hero>` + siteWindow(h, p) + `<div class=s2-shot>`)
+	b.WriteString(siteCSS + siteNovaCSS + `<div class=s2-hero>` + siteWindow(h, p) + `<div class=s2-shot>`)
 	if shotAt != "" { // JPEG XL for browsers that can show it, WebP for the rest and for Google
 		fmt.Fprintf(&b, `<picture><source type="image/jxl" srcset="/shot/%s.jxl"><img src="/shot/%s.webp" alt="Screenshot of the front page of %s"></picture>`, p, p, h)
 	} else {

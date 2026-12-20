@@ -25,6 +25,27 @@ const siteWinCSS = `.s2-ff{--frame:#fcfbff;--bar:#fff;--url:#efedf2;--ink2:#3e31
 .s2-ff .fw{opacity:.4}
 `
 
+// siteNovaCSS carries the window's look through the whole page.
+const siteNovaCSS = `<style>
+.wrap:has(.s2-hero){--acc:#764edd;--acc-ink:#fff;--card:#fff;--line:#e3e2e7;--soft:#f7f5ff}
+@media(prefers-color-scheme:dark){.wrap:has(.s2-hero){--acc:#b89cff;--acc-ink:#161423;--card:#1d1b22;--line:#34313d;--soft:#1a1722}}
+.wrap:has(.s2-hero){max-width:1220px}
+.s2-hero>div:last-child{background:var(--soft);border:1px solid var(--line);border-radius:24px;padding:26px 28px;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.s2-name h1{letter-spacing:-.04em}.s2-own{margin:14px 0 20px}
+.s2-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.s2-btns a,.s2-btns button{border-radius:14px;text-align:center;padding:12px 14px;background:var(--card)}
+.s2-btns a:first-child{grid-column:1/-1;background:var(--acc)}
+.s2-facts{border-radius:24px;background:var(--soft)}.s2-facts b{color:var(--acc)}
+.s2-jump{position:sticky;top:8px;z-index:5;justify-content:center;width:max-content;max-width:100%;margin:0 auto 20px;padding:6px;border:1px solid var(--line);border-radius:99px;background:color-mix(in srgb,var(--card) 85%,transparent);backdrop-filter:blur(12px)}
+.s2-jump a{border:0;background:none}.s2-jump a:hover{background:var(--acc);color:var(--acc-ink)}
+.s2-find{padding:8px;border:1px solid var(--line);border-radius:99px;background:var(--card)}.s2-find input{border:0;background:none}
+.wrap:has(.s2-hero) h2{display:flex;align-items:center;gap:12px;margin:34px 0 16px;letter-spacing:-.025em}
+.wrap:has(.s2-hero) h2::after{content:"";flex:1;height:1px;background:var(--line)}
+.s2-cards a{border-radius:20px}.s2-cards div{padding:14px 18px}.s2-cards b{font-size:16px}
+.wrap:has(.s2-hero) .ft-box{border:1px solid var(--line);border-radius:24px;background:var(--card)}
+@media(max-width:800px){.s2-hero>div:last-child{padding:18px}.s2-find{border-radius:20px}.s2-jump{border-radius:18px}}
+</style>`
+
 // siteWinJS makes the window's buttons do something. The click area is bigger than the little icon.
 const siteWinJS = `<style>.s2-ff i{cursor:pointer;position:relative}.s2-ff.min .s2-shot{display:none}.s2-ff.max .s2-shot img{aspect-ratio:auto}
 .s2-ff .bm.on{background:var(--violet)}.s2-ff .rl.spin{animation:s2spin .8s linear infinite}@keyframes s2spin{to{transform:rotate(360deg)}}</style><script>(()=>{
