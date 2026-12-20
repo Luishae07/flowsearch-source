@@ -1549,7 +1549,7 @@ func main() {
 	}
 	log.Printf("Flowsearch is ready on %s", addr)
 	go memReport() // the heap profile on a port of its own, only on 127.0.0.1 (memreport.go)
-	log.Fatal((&http.Server{Addr: addr, Handler: powGate(searchGate(langMux(http.DefaultServeMux))), ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second}).ListenAndServe())
+	log.Fatal((&http.Server{Addr: addr, Handler: powGate(searchGate(shotVersions(langMux(http.DefaultServeMux)))), ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second}).ListenAndServe())
 }
 
 // ---- live stats over WebSocket (RFC 6455, server to client only, no library) ----
