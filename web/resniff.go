@@ -125,8 +125,12 @@ func apiResniff(w http.ResponseWriter, r *http.Request) {
 	// already in line a moment ago (the second copy of the request): not twice
 	sniffMu.Lock()
 	just, waiting := sniffAsked[site]
+	mine := !waiting || time.Since(just) >= 30*time.Second
+	if mine {
+		sniffAsked[site] = time.Now() // marked while still locked, so that only one of two copies gets through
+	}
 	sniffMu.Unlock()
-	if waiting && time.Since(just) < 30*time.Second {
+	if !mine {
 		say("running", "In line.")
 		return
 	}
