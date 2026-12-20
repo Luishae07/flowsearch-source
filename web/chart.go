@@ -30,10 +30,6 @@ type chartWord struct {
 type chartData struct {
 	Updated int64       `json:"updated"`
 	Good    []chartWord `json:"good"` // verified bots and their requests of the last 24 hours
-	What    *struct {
-		Total, Site  int
-		Words, Sites []chartWord
-	} `json:"what"`
 	Hours   []struct {
 		T, B, G, E, A int64
 	} `json:"hours"`
@@ -190,7 +186,6 @@ const chartCSS = `<style>
 .bw-tiles div,.bw-card{border:1px solid var(--line);border-radius:18px;background:var(--card)}
 .bw-tiles div{padding:14px 16px}.bw-tiles b{display:block;font-size:30px;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}.bw-tiles span{color:var(--dim);font-size:13px;line-height:1.35;display:block}
 @media (max-width:600px){.bw-tiles{grid-template-columns:1fr 1fr;gap:8px}.bw-tiles b{font-size:25px}.bw-hero{padding:18px 16px 16px}.bw-card{padding:14px 12px 8px}.bw table{font-size:12.5px}.bw th,.bw td{padding-left:10px}}
-.bw-asked{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 28px}.bw-asked h3{margin:4px 0 8px;font-size:15px}.bw-asked ul{list-style:none;margin:0 0 8px;padding:0}.bw-asked li{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr auto;gap:10px;align-items:center;padding:3px 0;font-size:14px}.bw-asked span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bw-asked i{display:block;height:8px}.bw-asked em{display:block;height:100%;background:var(--cb);border-radius:0 4px 4px 0}.bw-asked b{font-variant-numeric:tabular-nums;font-weight:600}
 .bw-card{padding:18px 18px 12px;margin:0 0 18px}.bw-card h2{margin:0 0 2px;font-size:19px}.bw-card p{margin:0 0 12px;color:var(--dim);font-size:14px}
 .bw-key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;margin:0 0 6px}.bw-key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
 .bw-scroll{overflow-x:auto}.bw svg{display:block;width:100%;min-width:640px;height:auto;font:12px system-ui,sans-serif}
@@ -269,25 +264,6 @@ func chartPage(w http.ResponseWriter, r *http.Request) {
 		`<p><b>Why touch grass?</b> Searches from the two networks that sent the most get a page that suggests going outside, instead of results.</p>` +
 		`<p><b>Why caching?</b> A copy that is already there costs our server nothing. Cloudflare keeps the grass page for a month and many ordinary pages for up to a minute, and our server keeps the matches of a search in memory for about 5 minutes. These numbers are fetched every 5 minutes, so the chart is a little behind.</p>` +
 		`<p><b>I am a person and was blocked. Why?</b> Your address or network looked like the bots. Sorry. Programs that behave are welcome: take a <a href="/developers#keys">free API key</a> or the <a href=/data>daily data dump</a>.</p></div>`
-	asked := ""
-	if wh := data.What; wh != nil && wh.Total > 0 {
-		list := func(title string, rows []chartWord, keep func(string) bool) string {
-			out, most := "", 0
-			for _, x := range rows {
-				if !keep(x.W) {
-					continue
-				}
-				most = max(most, x.N)
-				out += fmt.Sprintf(`<li><span>%s</span><i><em style="width:%d%%"></em></i><b>%s</b></li>`, html.EscapeString(x.W), max(100*x.N/most, 2), commas(x.N))
-			}
-			if out == "" {
-				return ""
-			}
-			return `<div><h3>` + title + `</h3><ul>` + out + `</ul></div>`
-		}
-		asked = fmt.Sprintf(`<div class=bw-card><h2>What bots search most</h2><p>From the latest %s refused searches. %d%% of them asked for one website (site:). The numbers are different addresses that used the word or site.</p><div class=bw-asked>`, commas(wh.Total), 100*wh.Site/wh.Total) +
-			list("Words", wh.Words, func(s string) bool { return !adultQuery(s) }) + list("Websites", wh.Sites, func(s string) bool { return !adultHost(s) }) + `</div></div>`
-	}
 	board := ""
 	if len(data.Good) > 0 {
 		about := map[string]string{
@@ -319,7 +295,7 @@ func chartPage(w http.ResponseWriter, r *http.Request) {
 		tile("&#127807; "+shortNum(grassFollowed), "times someone went on to the grass") +
 		`</div><div class=bw-card><h2>The last 23 hours</h2><p>German time. The last column is the hour that is still running.</p>` + key +
 		chartSVG(hours, "Searches per hour, split into blocked, errors and answered", ":00", niceStep(hours), marks) + chartTable(hours, "Hour from") +
-		`</div>` + asked + `<div class=bw-card><h2>Searches that got results</h2><p>Only the answered ones, per hour, on their own scale.</p>` +
+		`</div><div class=bw-card><h2>Searches that got results</h2><p>Only the answered ones, per hour, on their own scale.</p>` +
 		chartSVG(only, "Answered searches per hour", ":00", niceStep(only), nil) +
 		`</div><div class=bw-card><h2>Day by day</h2><p>Days as Cloudflare counts them (UTC). Today is not over yet.</p>` + key +
 		chartSVG(days, "Searches per day", "", niceStep(days), nil) + chartTable(days, "Day") +

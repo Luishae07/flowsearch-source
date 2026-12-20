@@ -1,6 +1,6 @@
 """Fetches the totals for flowsearch.org/chart from Cloudflare's analytics and writes them to a file the web server reads.
-Counts per hour and per day by answer status, and the common words and sites of refused searches: no addresses, no
-whole searches. It only reads; the token never reaches the
+Counts per hour and per day by answer status: no addresses, no
+searches. It only reads; the token never reaches the
 web server. Run by flowsearch-botchart.timer."""
 import datetime
 import json
@@ -68,46 +68,6 @@ for back in range(0, 9):
             add(row, g["dimensions"]["edgeResponseStatus"], g["count"])
         days[day] = row
 
-NAMES = {"danny", "jones", "lior", "steinberg"}  # words that look like parts of a person's name are not shown
-FILLER = {"site", "com", "org", "net", "edu", "www", "http", "https", "the", "and", "for", "with"}
-
-
-def what_bots_ask():
-    """Common words and sites in the latest refused searches. A word or site is only counted if many different addresses
-    asked for it; whole searches and addresses are never written out."""
-    query = ('{viewer{zones(filter:{zoneTag:"%s"}){e:firewallEventsAdaptive(limit:10000,orderBy:[datetime_DESC],filter:{datetime_geq:"%s",'
-             'datetime_leq:"%s",clientRequestPath:"/search",action_in:["block","managed_challenge"]}){clientIP clientRequestQuery}}}}'
-             ) % (ZONE, (now - datetime.timedelta(hours=3)).strftime(stamp), now.strftime(stamp))
-    answer = call("/graphql", {"query": query})
-    if answer.get("errors"):
-        raise RuntimeError(answer["errors"][0]["message"][:200])
-    words, sites, total, with_site = {}, {}, 0, 0
-    for event in answer["data"]["viewer"]["zones"][0]["e"]:
-        text = urllib.parse.parse_qs(event["clientRequestQuery"].lstrip("?")).get("q", [""])[0].strip().lower()
-        if not text:
-            continue
-        total += 1
-        with_site += "site:" in text
-        for host in re.findall(r"site:([a-z0-9.-]+\.[a-z]{2,})", text):
-            sites.setdefault(host, set()).add(event["clientIP"])
-        for word in re.findall(r"[a-z]{3,}", re.sub(r"site:\S+", " ", text)):
-            if word not in NAMES and word not in FILLER:
-                words.setdefault(word, set()).add(event["clientIP"])
-
-    def top(found, least, count):
-        rows = sorted(((len(v), k) for k, v in found.items() if len(v) >= least), reverse=True)[:count]
-        return [{"w": k, "n": n} for n, k in rows]
-
-    return {"total": total, "site": with_site, "words": top(words, 50, 12), "sites": top(sites, 25, 8)}
-
-
-try:
-    what = what_bots_ask()
-    if what["total"] < 500:  # a quiet time: keep what was seen in the last wave
-        what = old.get("what") or what
-except (RuntimeError, OSError, ValueError, KeyError):
-    what = old.get("what")
-
 def good_bots():
     """The leaderboard: requests of the last 24 hours by bots that Cloudflare has verified, added up by the bot's name.
     No addresses. All pages, not only search."""
@@ -163,7 +123,7 @@ try:
 except (RuntimeError, OSError, ValueError, KeyError) as e:
     print("crawler addresses:", e)
 
-data = {"updated": int(now.timestamp()), "good": good, "what": what, "hours": [dict(v, t=k) for k, v in sorted(hours.items())], "days": dict(sorted(days.items())[-60:])}
+data = {"updated": int(now.timestamp()), "good": good, "hours": [dict(v, t=k) for k, v in sorted(hours.items())], "days": dict(sorted(days.items())[-60:])}
 with open(OUT + ".new", "w") as f:
     json.dump(data, f)
 os.chmod(OUT + ".new", 0o644)
