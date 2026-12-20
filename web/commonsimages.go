@@ -7,9 +7,11 @@ package main
 //	/images/commons/<file name>
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,14 +20,57 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
 const commonsPicDir = "/media/data/flowsearch-images/commons"
 
+// Only collected pictures are served: without this anyone could have any Commons file shown under our name (unfiltered)
+// and fill the disk. The list is what cmd/commonsimages has written; new lines are read as they come.
+const commonsList = "/media/data/commons-images/index/articles-commons.jsonl"
+
+var commonsKnown = struct {
+	sync.Mutex
+	files  map[string]bool
+	offset int64
+	looked time.Time
+}{files: map[string]bool{}}
+
+func commonsCollected(name string) bool {
+	k := &commonsKnown
+	k.Lock()
+	defer k.Unlock()
+	if time.Since(k.looked) > time.Minute {
+		k.looked = time.Now()
+		if f, err := os.Open(commonsList); err == nil {
+			defer f.Close()
+			if _, err := f.Seek(k.offset, io.SeekStart); err == nil {
+				in := bufio.NewReader(f)
+				for {
+					line, err := in.ReadBytes('\n')
+					if err != nil {
+						break // a line still being written is read next time
+					}
+					k.offset += int64(len(line))
+					var rec struct {
+						Meta struct {
+							File string `json:"file"`
+						} `json:"meta"`
+					}
+					if json.Unmarshal(line, &rec) == nil && rec.Meta.File != "" {
+						k.files[rec.Meta.File] = true
+					}
+				}
+			}
+		}
+	}
+	return k.files[name]
+}
+
 func commonsPicture(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/images/commons/")
-	if name == "" || len(name) > 240 || strings.ContainsAny(name, "/\\?#|") || !strings.HasSuffix(strings.ToLower(name), ".jpg") && !strings.HasSuffix(strings.ToLower(name), ".jpeg") {
+	if name == "" || len(name) > 240 || strings.ContainsAny(name, "/\\?#|") || !strings.HasSuffix(strings.ToLower(name), ".jpg") && !strings.HasSuffix(strings.ToLower(name), ".jpeg") || !commonsCollected(name) {
 		http.NotFound(w, r)
 		return
 	}
