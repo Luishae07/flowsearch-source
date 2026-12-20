@@ -149,7 +149,7 @@ func sniffButton(h string) string {
 
 const sniffJS = `<script>(function(){const b=document.getElementById('sn');if(!b)return;const h=encodeURIComponent(b.dataset.h),old=b.textContent;let t0=0;
 const end=m=>{b.textContent=m;b.disabled=false;setTimeout(()=>{b.textContent=old},12000)};
-const poll=()=>fetch('/api/resniff?site='+h+'&t='+Date.now()).then(r=>r.json()).then(d=>{if(d.state==='done'){b.textContent='✅ Done';location.hash='privacy';location.reload()}else if(d.state==='running'){b.textContent='🐽 '+d.message+' · '+Math.round((Date.now()-t0)/1000)+' s';setTimeout(poll,2000)}else end('🚫 '+d.message.slice(0,90))}).catch(()=>end('Lost contact. Reload later.'));
+const poll=()=>fetch('/api/resniff?site='+h+'&t='+Date.now()).then(r=>r.json()).then(d=>{if(d.state==='done'){b.textContent='✅ Done';location.hash='privacy';location.reload()}else if(d.state==='running'){b.textContent='🐽 Running in background';setTimeout(poll,3000)}else end('🚫 '+d.message.slice(0,90))}).catch(()=>end('Lost contact. Reload later.'));
 b.onclick=()=>{b.disabled=true;t0=Date.now();b.textContent='⏳ Checking you…';fetch('/api/resniff?site='+h,{method:'POST'}).then(r=>r.json()).then(d=>{if(d.state==='running')poll();else end('🚫 '+d.message.slice(0,90))}).catch(()=>end('Could not ask.'))}})();</script>`
 
 func init() { http.HandleFunc("/api/resniff", apiResniff) }
