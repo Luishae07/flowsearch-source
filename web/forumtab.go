@@ -174,13 +174,6 @@ const forumTabBody = `<div class=fb>
 <div class=fb-tree id=fbTree></div>
 </section>
 </div>
-<section class="fb-t fb-map"><h4>Where the forums are <span style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500">the place of each forum server</span></h4>
-<div class=fb-mapnav id=fbMapNav></div>
-<div class=fb-mapbox><div id=fbMap data-esri="<!--ESRIKEY-->"><div class=fb-ask><button type=button class=fb-go id=fbMapShow>Show the globe</button><small>The satellite pictures are loaded from another server.</small></div></div></div>
-<div class=fb-mapkey><span><i style="background:#3b82f6"></i>forum server</span><span><i style="background:#fb923c"></i>behind a CDN</span><span id=fbMapCount></span></div>
-<div class=fb-maplist id=fbMapList></div>
-<small class=fb-mapnote>A blue dot is a forum server, at the place its IP address is registered; bigger means more posts. An orange dot is a server behind a CDN such as Cloudflare, so the dot shows the CDN, not the machine. A ring means a new post just arrived. Places come from Flowsearch's own location data (<a href="https://db-ip.com" target="_blank" rel="noopener">IP geolocation by DB-IP</a>). The map pictures are loaded from another server, and only after the map is asked for.</small>
-</section>
 <div class=fb-h><h2>Newest posts</h2><p>One list for each kind of forum. A click opens a post.</p></div>
 <div class=fb-lanes id=fbLanes></div>
 <div class=fb-h><h2>Communities</h2><p>The biggest communities and forum sites.</p></div>
