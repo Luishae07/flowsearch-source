@@ -392,7 +392,11 @@ func accountPage(w http.ResponseWriter, r *http.Request) {
 <p class=note style="margin:12px 0 0">An account can hold up to `+strconv.Itoa(acctMaxKeys)+` keys. A key is shown once, when it is made.</p></div>
 <div class=card><h2>Use a key</h2><p class=note style="margin:0">Send it in a header. Each key may make 10,000 requests a minute.</p>
 <pre>curl -H "X-API-Key: fsk_…" "https://flowsearch.org/api/v1/search?q=rust&amp;per_page=20"</pre>
-<p class=note style="margin:10px 0 0">All endpoints, examples and limits: <a href="/developers">/developers</a>.</p></div>`)
+<p class=note style="margin:10px 0 0">All endpoints, examples and limits: <a href="/developers">/developers</a>.</p></div>
+<div class=card><h2>Delete the account</h2><p class=note style="margin:0 0 8px">The account and all its keys are removed for good.</p>
+<form method=post action=/account/delete onsubmit="return confirm('Delete this account and its keys for good?')"><input type=hidden name=csrf value="`+csrf+`">
+<label for=dp>Password</label><input id=dp type=password name=password autocomplete=current-password required>
+<button class=rev>Delete my account</button></form></div>`)
 }
 
 func accountSignup(w http.ResponseWriter, r *http.Request) {

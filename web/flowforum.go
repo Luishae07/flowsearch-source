@@ -578,8 +578,23 @@ func ffAPI(w http.ResponseWriter, r *http.Request, path string) {
 	}
 
 	switch path {
+	case "account/delete":
+		right := false
+		for _, u := range s.Users {
+			if u.ID == me.ID {
+				right = ffMatch(str("password"), u.Salt, u.Hash)
+			}
+		}
+		if !right {
+			ffFail(w, 401, "Wrong password. Nothing was deleted.")
+			return
+		}
+		ffDeleteAccount(s, me.ID)
+		ffSave(s)
+		http.SetCookie(w, &http.Cookie{Name: "ff_session", Value: "", Path: "/forum", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
+		ffJSON(w, 200, map[string]bool{"ok": true})
 	case "post":
-		title, text := ffClean(str("title"), 300), ffClean(str("body"), 10000)
+		title, text :=ffClean(str("title"), 300), ffClean(str("body"), 10000)
 		cid := 0
 		for _, c := range s.Comms {
 			if strings.EqualFold(c.Name, ffClean(str("community"), 24)) {
@@ -702,6 +717,7 @@ func ffAPI(w http.ResponseWriter, r *http.Request, path string) {
 				return
 			}
 			s.Posts[id-1].Deleted = true
+			s.Posts[id-1].Title, s.Posts[id-1].Body = "", "" // deleted means gone, not hidden
 			for _, i := range s.Posts[id-1].Images {
 				s.Images[i-1].Deleted = true
 				os.Remove(fmt.Sprintf("%s/img/%d.jxl", ffDir, i))
@@ -716,6 +732,7 @@ func ffAPI(w http.ResponseWriter, r *http.Request, path string) {
 				return
 			}
 			s.Comments[id-1].Deleted = true
+			s.Comments[id-1].Body = ""
 		}
 		ffSave(s)
 		ffJSON(w, 200, map[string]bool{"ok": true})
