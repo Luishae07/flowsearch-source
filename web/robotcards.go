@@ -5,6 +5,7 @@ package main
 // deliberately no list of the newest cards, which would show what was just searched for. A visit to a card never fetches anything.
 
 import (
+	"context"
 	"encoding/json"
 	"html"
 	"io"
@@ -81,20 +82,13 @@ func hasRobotCard(host string) bool {
 
 func fetchRobotCard(host string) robotCard {
 	card := robotCard{Host: host, At: time.Now().Unix()}
-	req, err := http.NewRequest("GET", "https://"+host+"/robots.txt", nil)
-	if err != nil {
-		return card
-	}
-	req.Header.Set("User-Agent", "MySearchBot/1.0 (+https://flowsearch.org/bots)")
-	resp, err := safeClient.Do(req)
-	if err != nil {
-		return card
-	}
-	defer resp.Body.Close()
-	card.Code = resp.StatusCode
-	if resp.StatusCode == 200 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 500<<10))
-		text := strings.ToValidUTF8(string(b), "")
+	// through the VPN, like the webmaster tools' scan (sitemapscan.go): the website never sees the address of this server
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	code, body := scanGet(ctx, "https://"+host+"/robots.txt")
+	card.Code = code
+	if code == 200 {
+		text := strings.ToValidUTF8(clip(body, 500<<10), "")
 		if strings.HasPrefix(strings.TrimSpace(text), "<") { // a web page answered where the file should be
 			card.Code = 404
 		} else {
@@ -161,7 +155,8 @@ func robotCardWorker() {
 	for host := range robotCardQueue {
 		card := fetchRobotCard(host)
 		b, err := json.Marshal(card)
-		if err == nil && os.WriteFile(robotCardFile(host)+".new", b, 0o644) == nil && os.Rename(robotCardFile(host)+".new", robotCardFile(host)) == nil {
+		// no answer may just mean the VPN was not ready: nothing is saved, a later search asks again
+		if err == nil && card.Code != 0 &&os.WriteFile(robotCardFile(host)+".new", b, 0o644) == nil && os.Rename(robotCardFile(host)+".new", robotCardFile(host)) == nil {
 			banned := robotBannedList(card.Body)
 			robotCardMu.Lock()
 			robotCardIndex[host] = banned
@@ -286,7 +281,7 @@ func robotCardsFront(w http.ResponseWriter) {
 func init() {
 	os.MkdirAll(robotCardDir, 0o755)
 	go robotCardsLoad()
-	for i := 0; i < 8; i++ {
+	for i := 0; i < 2; i++ { // two at a time: the VPN is shared with the screenshots and grades
 		go robotCardWorker()
 	}
 	// /internal/robot-prefetch takes a list of hosts, one a line, from this machine only, and makes their cards in turn

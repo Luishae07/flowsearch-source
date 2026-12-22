@@ -54,10 +54,9 @@ html{scroll-behavior:smooth}.bx section:target{border-color:var(--acc);box-shado
 <section style="overflow-x:auto"><h2>At a glance</h2><table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.9;text-align:left">
 <tr style="border-bottom:1px solid var(--line)"><th>Robot</th><th>When it comes</th><th>From</th><th>robots.txt name to block</th></tr>
 <tr><td>🕷️ MySearchBot</td><td>crawling for the search</td><td>Scrapy Cloud</td><td><code>MySearchBot</code></td></tr>
-<tr><td>🤖 MySearchBot (cards)</td><td>your site showed up in search results</td><td>our own server</td><td>reads robots.txt itself</td></tr>
 <tr><td>📸 FlowsearchShot</td><td>a preview picture is wanted</td><td>🇺🇸 / 🇨🇭 VPN</td><td><code>FlowsearchShot</code></td></tr>
 <tr><td>🐽 TrackerSniffer</td><td>a privacy score is measured</td><td>🇺🇸 + 🇳🇱 + 🇯🇵 VPN</td><td><code>FlowsearchTrackerSniffer</code></td></tr>
-<tr><td>🤫 RobotsWhisperer</td><td>only when an owner presses "Scan now"</td><td>🇨🇭 VPN</td><td>reads robots.txt itself</td></tr>
+<tr><td>🤫 RobotsWhisperer</td><td>your site showed up in search results, or its owner presses "Scan now"</td><td>🇨🇭 VPN</td><td>reads robots.txt itself</td></tr>
 <tr><td>🔭 SitemapScout</td><td>only when an owner presses "Scan now"</td><td>🇨🇭 VPN</td><td>asked for by the owner</td></tr>
 </table></section>
 <div class=tags style="justify-content:center"><i>✅ obeys robots.txt</i><i>🚫 solves no captchas</i><i>🧼 forgets cookies after each page</i><i>📖 open source</i></div>
@@ -76,9 +75,7 @@ html{scroll-behavior:smooth}.bx section:target{border-color:var(--acc);box-shado
 MySearchBot/1.0</pre>
 <p>It runs on Scrapy Cloud (Zyte), so its address changes; the box above knows the ones it used lately. It obeys <code>robots.txt</code>. To stop it:</p>
 <pre>User-agent: MySearchBot
-Disallow: /</pre>
-<p><b>Robots.txt cards.</b> When a website shows up in our search results (and once for a list of popular websites), our own server reads its <code>/robots.txt</code> and nothing else, to show it as a <a href="/robots">card</a>, at most once a week. It calls itself:</p>
-<pre style="white-space:pre-wrap;overflow-wrap:anywhere">MySearchBot/1.0 (+https://flowsearch.org/bots)</pre></section>
+Disallow: /</pre></section>
 
 <section id=shot><h2>📸 FlowsearchShot</h2>
 <p>Takes one small preview picture of a page (at most 720 pixels wide), shown in our search results and on <a href="/screenshots">/screenshots</a>.</p>
@@ -93,7 +90,7 @@ Disallow: /</pre>
 <p>And its Japanese cousin:</p>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0 FlowsearchTrackerSniffer-JP/1.0 (Kunkun; Onigiri-powered; +https://flowsearch.org/bots)</pre></section>
 
-<section id=whisperer><h2>🤫 FlowsearchRobotsWhisperer</h2><p>Reads a website's <code>robots.txt</code>, only when its owner presses "Scan now" in our <a href="/webmaster">webmaster tools</a>, through the Swiss exit of Proton VPN.</p>
+<section id=whisperer><h2>🤫 FlowsearchRobotsWhisperer</h2><p>Reads a website's <code>robots.txt</code> and nothing else: when its owner presses "Scan now" in our <a href="/webmaster">webmaster tools</a>, and when the website shows up in our search results (and once for a list of popular websites), to show it as a <a href="/robots">card</a>, at most once a week. It comes through the Swiss exit of Proton VPN.</p>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere">Mozilla/5.0 (compatible; FlowsearchRobotsWhisperer/1.0; +https://flowsearch.org/bots)</pre></section>
 
 <section id=scout><h2>🔭 FlowsearchSitemapScout</h2><p>Reads a website's sitemaps, and only when its owner presses "Scan now" in our <a href="/webmaster">webmaster tools</a>. It comes through the Swiss exit of Proton VPN.</p>
