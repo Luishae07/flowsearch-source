@@ -286,9 +286,25 @@ func robotCardsFront(w http.ResponseWriter) {
 func init() {
 	os.MkdirAll(robotCardDir, 0o755)
 	go robotCardsLoad()
-	for i := 0; i < 2; i++ {
+	for i := 0; i < 8; i++ {
 		go robotCardWorker()
 	}
+	// /internal/robot-prefetch takes a list of hosts, one a line, from this machine only, and makes their cards in turn
+	http.HandleFunc("/internal/robot-prefetch", func(w http.ResponseWriter, r *http.Request) {
+		if !internalLocal(w, r) {
+			return
+		}
+		b, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		hosts := strings.Fields(string(b))
+		go func() {
+			for _, h := range hosts {
+				for queueRobotCard(h); len(robotCardQueue) > cap(robotCardQueue)/2; {
+					time.Sleep(time.Second) // leave room for the sites that searches ask for
+				}
+			}
+		}()
+		io.WriteString(w, strconv.Itoa(len(hosts))+" sites taken\n")
+	})
 	http.HandleFunc("/robots", robotCardsPage)
 	http.HandleFunc("/robots/", robotCardsPage)
 }
