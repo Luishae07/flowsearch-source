@@ -180,6 +180,23 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fmt.Fprintf(&b, `<div class=s2-facts><div><b>%s</b><small>pages in the index</small></div><div class="%s"><b>%s</b><small><a href="#privacy">privacy score</a></small></div><div><b>%s</b><small>screenshot taken</small></div></div>`, commas(pages), tone, rating, cmp.Or(shotAt, "not yet"))
+	// the question people type into a search engine, and the answer in one sentence, for sites that have a grade
+	asked, answered := "", ""
+	if site := trackSite(host); site != "" {
+		if rated := trGet(site); rated != nil {
+			n := trOut10(rated.Score)
+			how := "a lot of tracking was seen"
+			switch {
+			case n >= 9:
+				how = "little or no tracking was seen"
+			case n >= 6:
+				how = "some tracking was seen"
+			}
+			asked = "Is " + host + " tracking you?"
+			answered = fmt.Sprintf("Privacy score %d/10: when its front page was checked from the US, %s.", n, how)
+			fmt.Fprintf(&b, `<h2>%s</h2><p>%s <a href="#privacy">See the details</a></p>`, html.EscapeString(asked), html.EscapeString(answered))
+		}
+	}
 	alike := sitesAlike(host)
 	b.WriteString(`<nav class=s2-jump aria-label="Sections of this page">`)
 	if len(listed) > 0 {
@@ -224,7 +241,11 @@ func sitePage2(w http.ResponseWriter, r *http.Request) {
 	if about := cmp.Or(front, own); about != "" {
 		desc = clip(host+": "+about, 155)
 	}
-	out := featPage(host+": screenshot, privacy score and pages", b.String())
+	title := host + ": screenshot, privacy score and pages"
+	if asked != "" {
+		title, desc = asked+" Privacy score and screenshot", clip(asked+" "+answered, 155)
+	}
+	out := featPage(title, b.String())
 	out = strings.ReplaceAll(out, html.EscapeString(defaultDescription), html.EscapeString(desc))
 	head := `<link rel=canonical href="https://flowsearch.org/site/` + p + `">`
 	if len(listed) == 0 {
