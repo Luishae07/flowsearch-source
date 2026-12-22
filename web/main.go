@@ -1038,6 +1038,9 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 			scard = weatherCard(q, isDE(r)) // "weather in ...": the weather there
 		}
 		if scard == "" {
+			scard = appCard(q) // an app by name: icon, description and a screenshot (appcard.go)
+		}
+		if scard == "" {
 			scard = toolSlot(q) // an instant answer (a calculation, a unit, the time in a city, dice, a colour, a password ...): made in the visitor's browser
 		}
 	}
