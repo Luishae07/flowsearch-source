@@ -939,7 +939,7 @@ func home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, shell("Flowsearch", novaHome(r, dvdSetting(w, r)))) // NOVA: the new home page (nova.go)
+	fmt.Fprint(w, shell("Flowsearch: independent search engine", novaHome(r, dvdSetting(w, r)))) // NOVA: the new home page (nova.go)
 }
 
 // pagesBanner rounds the number of pages down for the banner: 56961612 -> "56 MILLION", 640000 -> "640 THOUSAND".
