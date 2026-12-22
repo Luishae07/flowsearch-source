@@ -482,6 +482,9 @@ func shrinkGLBFile(src, dst string, maxSide int, work string) (map[string]any, e
 		if facesBlurred, platesBlurred, detectors, err = runBlur(tmp); err != nil {
 			return nil, err
 		}
+		if err = jevFolderOK(tmp); err != nil {
+			return nil, err
+		}
 	}
 	bo, err := newBinOut(filepath.Join(work, "out.bin"))
 	if err != nil {

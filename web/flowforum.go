@@ -472,6 +472,13 @@ func ffAPI(w http.ResponseWriter, r *http.Request, path string) {
 			ffFail(w, 400, "Pictures must be JPEG XL files.")
 			return
 		}
+		ffMu.Unlock() // the check asks another server: the forum does not wait for it (s is the one cached state, so it stays right)
+		err := ffPictureOK(buf)
+		ffMu.Lock()
+		if err != nil {
+			ffFail(w, 400, err.Error())
+			return
+		}
 		open := 0
 		for _, im := range s.Images {
 			if im.User == me.ID && im.Post == 0 && !im.Deleted {

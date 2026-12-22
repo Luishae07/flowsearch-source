@@ -343,6 +343,10 @@ func photoProcess(id string) {
 		photoFail(id, err.Error())
 		return
 	}
+	if err := jevPicturesOK([]string{filepath.Join(work, "0.jpg")}); err != nil {
+		photoFail(id, err.Error())
+		return
+	}
 	h := sha256.New()
 	fh, err = os.Open(filepath.Join(work, "0.jpg"))
 	if err != nil {
