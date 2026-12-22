@@ -1102,6 +1102,10 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 		}
 		pill += `<a href="/site/` + url.PathEscape(host) + `" title="About this website: its screenshot, its pages, a new screenshot" style="margin-left:8px;color:var(--dim);text-decoration:none;font-size:14px">ⓘ</a>` // the way to the page of the website
 		pill += pageBadge(host, x.URL) // the privacy grade of this page, or of the site until it has one (pagegrade.go, trackrate.go)
+		queueRobotCard(host)           // read its robots.txt in the background (robotcards.go)
+		if hasRobotCard(host) {
+			pill += `<a href="/robots/` + url.PathEscape(host) + `" title="This website's robots.txt card" style="margin-left:8px;text-decoration:none;font-size:14px">🤖</a>`
+		}
 		// the preview shows the page the result opens; until that one has been taken, the site's front page (if there is one)
 		shot := ""
 		pk := pageShotKey(x.URL)
