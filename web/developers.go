@@ -669,7 +669,7 @@ asyncio.run(main())`}))
 <tr><td>403</td><td>(captcha page, not JSON)</td><td>No API key was sent.</td></tr>
 <tr><td>404</td><td>not_found</td><td>There is no such endpoint.</td></tr>
 <tr><td>405</td><td>method_not_allowed</td><td>Only <code>GET</code> and <code>OPTIONS</code> are accepted.</td></tr>
-<tr><td>429</td><td>rate_limited</td><td>More requests in a minute than your key allows.Wait <code>Retry-After</code> seconds.</td></tr></table>`)
+<tr><td>429</td><td>rate_limited</td><td>More requests in a minute than your key allows. Wait <code>Retry-After</code> seconds.</td></tr></table>`)
 
 	b.WriteString(`<h2 id="limits">Limits and headers</h2><p>At most 10,000 requests a minute for each key. Every answer carries:</p><table><tr><th>Header</th><th>Meaning</th></tr>
 <tr><td>X-RateLimit-Limit</td><td>The limit of your key.</td></tr>
