@@ -128,19 +128,23 @@ func devPage(w http.ResponseWriter, r *http.Request) {
 <b>Everything else</b><a href="#glance">At a glance</a><a href="#searchurl">Search address</a><a href="#other">Other JSON endpoints</a><a href="#live">Live feeds</a><a href="#pictures">Pictures</a><a href="#files">Files for machines</a><a href="#owners">Website owners</a><a href="#shortcuts">Keyboard shortcuts</a>
 <b>Reference</b><a href="#errors">Errors</a><a href="#limits">Limits and headers</a><a href="#keys">API keys</a><a href="#openapi">OpenAPI</a><a href="#changes">Changes</a>
 </nav><main>`)
-	b.WriteString(`<h1>Flowsearch API</h1><p class=lead>Search, suggestions, spelling, site facts, statistics and a daily data dump, as plain JSON. Free, no key, no sign-up.</p>
-<div class=chips><span><b>JSON</b> over HTTPS</span><span><b>CORS</b> open to every site</span><span><b>60</b> a minute, <b>10,000</b> with a key</span><span>Version <b>1</b></span><span><a href="/api/v1/openapi.json">OpenAPI</a></span></div>
+	b.WriteString(`<h1>Flowsearch API</h1><p class=lead>Search, suggestions, spelling, site facts, statistics and a daily data dump, as plain JSON. Free, with an API key.</p>
+<p><b>A key is required.</b> Requests without one are asked to pass a captcha, which a program cannot do. <a href="#keys">Get a free key</a> and send it with every request in the <code>X-API-Key</code> header.</p>
+<div class=chips><span><b>JSON</b> over HTTPS</span><span><b>CORS</b> open to every site</span><span><b>Key required</b>, <b>10,000</b> a minute</span><span>Version <b>1</b></span><span><a href="/api/v1/openapi.json">OpenAPI</a></span></div>
 <p>Base address: <code data-origin>https://flowsearch.org</code>. All paths on this page start with <code>/api/v1</code>.</p>`)
 
 	b.WriteString(`<h2 id="quick">Quick start</h2><p>One request is enough. This one finds five pages about the Rust borrow checker:</p>` + devTabs(
-		devEx{"curl", `curl "https://flowsearch.org/api/v1/search?q=rust+borrow+checker&per_page=5&pretty=1"`},
-		devEx{"JavaScript", `const r = await fetch("https://flowsearch.org/api/v1/search?q=" + encodeURIComponent("rust borrow checker") + "&per_page=5");
+		devEx{"curl", `curl -H "X-API-Key: $FLOWSEARCH_KEY" "https://flowsearch.org/api/v1/search?q=rust+borrow+checker&per_page=5&pretty=1"`},
+		devEx{"JavaScript", `// on a server: never put a key into a public web page
+const r = await fetch("https://flowsearch.org/api/v1/search?q=" + encodeURIComponent("rust borrow checker") + "&per_page=5",
+  { headers: { "X-API-Key": process.env.FLOWSEARCH_KEY } });
 const data = await r.json();
 console.log(data.total + " pages");
 for (const hit of data.results) console.log(hit.title, hit.url);`},
-		devEx{"Python", `import requests
+		devEx{"Python", `import os, requests
 
 data = requests.get("https://flowsearch.org/api/v1/search",
+                    headers={"X-API-Key": os.environ["FLOWSEARCH_KEY"]},
                     params={"q": "rust borrow checker", "per_page": 5}, timeout=20).json()
 print(data["total"], "pages")
 for hit in data["results"]:
@@ -662,19 +666,20 @@ asyncio.run(main())`}))
 <tr><td>400</td><td>missing_parameter</td><td>A required parameter is missing.</td></tr>
 <tr><td>400</td><td>bad_parameter</td><td>A parameter is too long or not valid, for example a <code>site</code> that is not a host name.</td></tr>
 <tr><td>401</td><td>invalid_key</td><td>An API key was sent that is not valid or was revoked.</td></tr>
+<tr><td>403</td><td>(captcha page, not JSON)</td><td>No API key was sent.</td></tr>
 <tr><td>404</td><td>not_found</td><td>There is no such endpoint.</td></tr>
 <tr><td>405</td><td>method_not_allowed</td><td>Only <code>GET</code> and <code>OPTIONS</code> are accepted.</td></tr>
-<tr><td>429</td><td>rate_limited</td><td>More than 60 requests in a minute from one address. Wait <code>Retry-After</code> seconds.</td></tr></table>`)
+<tr><td>429</td><td>rate_limited</td><td>More requests in a minute than your key allows.Wait <code>Retry-After</code> seconds.</td></tr></table>`)
 
-	b.WriteString(`<h2 id="limits">Limits and headers</h2><p>At most 60 requests a minute for each address. Every answer carries:</p><table><tr><th>Header</th><th>Meaning</th></tr>
-<tr><td>X-RateLimit-Limit</td><td>The limit: 60.</td></tr>
+	b.WriteString(`<h2 id="limits">Limits and headers</h2><p>At most 10,000 requests a minute for each key. Every answer carries:</p><table><tr><th>Header</th><th>Meaning</th></tr>
+<tr><td>X-RateLimit-Limit</td><td>The limit of your key.</td></tr>
 <tr><td>X-RateLimit-Remaining</td><td>Requests left in the current minute.</td></tr>
 <tr><td>X-RateLimit-Reset</td><td>Seconds until the oldest request in the minute drops out of the count.</td></tr>
 <tr><td>Retry-After</td><td>Only on a 429: seconds to wait.</td></tr>
 <tr><td>Cache-Control</td><td>How long the answer may be reused.</td></tr></table><p>Please send a descriptive <code>User-Agent</code> (the name of the program) and keep to the limit. For bulk work use the daily dump.</p>
-<h3 id="blocks">Blocked requests and busy times</h3><p><b>Send an API key from programs.</b> Because of waves of automated traffic, search requests (<code>/api/v1/search</code> and <code>/api/v1/forums/search</code>) <b>without a key</b> can be refused with status <b>403</b> before they reach Flowsearch: from hosting and server networks (where most programs run), from some countries, and with the default user agent of tools such as curl or Python. A request with a valid key (<code>X-API-Key</code>, <code>Authorization: Bearer</code> or <code>key=</code>) is let through. Keys are free, see <a href="#keys">API keys</a>.</p><p>A search that takes longer than 10 seconds, or that arrives while too many are running, gets status <b>503</b>: wait a moment and try again.</p>`)
+<h3 id="blocks">Blocked requests and busy times</h3><p><b>Send an API key with every request.</b> Because of waves of automated traffic, requests <b>without a key</b> are answered with status <b>403</b> and a captcha before they reach Flowsearch. A request with a key (<code>X-API-Key</code>, <code>Authorization: Bearer</code> or <code>key=</code>) is let through. Keys are free, see <a href="#keys">API keys</a>.</p><p>A search that takes longer than 10 seconds, or that arrives while too many are running, gets status <b>503</b>: wait a moment and try again.</p>`)
 
-	b.WriteString(`<h2 id="keys">API keys</h2><p>Without a key, each address may make 60 requests a minute. A key raises that to <b>10,000 requests a minute</b>, whatever the address. Keys are free and belong to an account.</p>
+	b.WriteString(`<h2 id="keys">API keys</h2><p>A key is required. It allows <b>10,000 requests a minute</b>, whatever the address. Keys are free and belong to an account.</p>
 <h3>Get a key</h3><ol><li><b>Make an account</b> on <a href="/account">/account</a> (a name and a password). One address can make 1 account a day and 3 in all.</li>
 <li>Press <b>Make a key</b>. The key is shown once, so copy it and keep it secret.</li>
 <li>An account can hold up to 10 keys, and can revoke any of them on the same page.</li></ol>
