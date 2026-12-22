@@ -297,7 +297,7 @@ func powGate(next http.Handler) http.Handler {
 			v.solved++
 			w.WriteHeader(http.StatusNoContent)
 		default:
-			if key == "" || r.URL.Query().Get("q") == "" || powTrusted(key) {
+			if key == "" || r.URL.Query().Get("q") == "" || powTrusted(key) || warming(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
