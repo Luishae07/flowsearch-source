@@ -12,7 +12,7 @@ import (
 
 // The answer box above the results. It no longer uses a writing model: it quotes the best passage of one of the top results word for
 // word, with its source (snippet.go). The old DeepSeek code is kept in ai.go.bak-before-quote; DeepSeek is only reachable through the
-// AI switch features (AI mode, cache warm-up, webmaster AI explore), which are off while the file ai-off exists (aiswitch.go).
+// AI switch features (AI mode, cache warm-up), which are off while the file ai-off exists (aiswitch.go).
 
 var deepseekKeyFile = fsSecrets + "/deepseek_api_key"
 

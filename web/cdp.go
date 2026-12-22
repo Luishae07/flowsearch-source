@@ -418,21 +418,3 @@ func waitForCaptcha(c *cdpConn) bool {
 func buShot(site string) (img []byte, err error) {
 	return darkShot("https://" + site)
 }
-
-func buText(site string) (text string, err error) {
-	err = buOnce(site, func(c *cdpConn) error {
-		r, e := c.call("Runtime.evaluate", map[string]any{"expression": "document.title + '\\n\\n' + document.body.innerText", "returnByValue": true})
-		if e != nil {
-			return e
-		}
-		var d struct {
-			Result struct {
-				Value string `json:"value"`
-			} `json:"result"`
-		}
-		json.Unmarshal(r, &d)
-		text = d.Result.Value
-		return nil
-	})
-	return
-}

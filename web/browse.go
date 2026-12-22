@@ -7,7 +7,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -310,55 +309,6 @@ func wmBrowseStatus(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"url": curURL, "done": done})
 }
 
-// wmAIExplore: a real browser opens the site and turns it into text, then the AI writes a short summary,
-// filed as a notification. No CI job, so it takes seconds.
-func wmAIExplore(w http.ResponseWriter, r *http.Request) {
-	back := func(site, m string) {
-		http.Redirect(w, r, "/webmaster?view=live&site="+url.QueryEscape(site)+"&msg="+url.QueryEscape(m), http.StatusSeeOther)
-	}
-	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/webmaster", http.StatusSeeOther)
-		return
-	}
-	user := currentUser(r)
-	if user == "" || !csrfOK(r, user) {
-		back(r.FormValue("site"), "Please log in first.")
-		return
-	}
-	site, ok := normalizeSite(r.FormValue("site"))
-	if !ok || !hasSite(user, site) {
-		back(r.FormValue("site"), "Add the site first.")
-		return
-	}
-	back(site, "AI explore is switched off: Flowsearch has no browser at the moment.")
-}
-
-// wmAIExploreReport receives the AI's summary from the GitHub Actions job and files it as a
-// notification, same auth as the browse endpoints.
-func wmAIExploreReport(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Authorization") != "Bearer "+browseToken() {
-		http.Error(w, "forbidden", 403)
-		return
-	}
-	user := r.URL.Query().Get("user")
-	site := r.URL.Query().Get("site")
-	if user == "" || site == "" {
-		http.Error(w, "missing user/site", 400)
-		return
-	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 8<<10))
-	if err != nil {
-		http.Error(w, "bad body", 400)
-		return
-	}
-	summary := strings.TrimSpace(string(body))
-	if summary == "" {
-		summary = "(the AI didn't return anything usable)"
-	}
-	addNotification(user, site, "AI explored your site: "+summary)
-	w.WriteHeader(204)
-}
-
 func registerBrowse() {
 	http.HandleFunc("/webmaster/browse/start", wmBrowseStart)
 	http.HandleFunc("/webmaster/browse/stop", wmBrowseStop)
@@ -369,57 +319,4 @@ func registerBrowse() {
 	http.HandleFunc("/webmaster/browse/key", wmBrowseKey)
 	http.HandleFunc("/webmaster/browse/view", wmBrowseView)
 	http.HandleFunc("/webmaster/browse/status", wmBrowseStatus)
-	http.HandleFunc("/webmaster/ai-explore", wmAIExplore)
-}
-
-
-// aiExploreSite: a real browser opens the site and reads its text, then DeepSeek (the same model as the search
-// answer box) writes a short summary for the owner.
-func aiExploreSite(site string) (string, error) {
-	if !aiEnabled() { // the AI switch is off (aiswitch.go)
-		return "", fmt.Errorf("AI is switched off for now")
-	}
-	text, err := buText(site)
-	if err != nil {
-		return "", err
-	}
-	if len(text) > 12000 {
-		text = text[:12000]
-	}
-	if strings.TrimSpace(text) == "" {
-		return "the page was empty when opened in a real browser - a crawler would see nothing either.", nil
-	}
-	kb, err := os.ReadFile(deepseekKeyFile)
-	if err != nil {
-		return "", err
-	}
-	body, _ := json.Marshal(map[string]any{
-		"model":       "deepseek-flash",
-		"max_tokens":  400,
-		"temperature": 0.2,
-		"thinking":    map[string]string{"type": "disabled"},
-		"messages": []map[string]string{
-			{"role": "system", "content": "You look at a website for its owner who wants it found in a search engine. Answer in plain English, 4 to 6 short sentences: what the site is, its main sections or pages, and the biggest thing a search engine might struggle with (thin text, text hidden behind scripts, cookie walls, missing titles). No lists, no markdown."},
-			{"role": "user", "content": "Site: " + site + "\n\nWhat a real browser shows, as text:\n" + text},
-		},
-	})
-	req, _ := http.NewRequest("POST", "https://api.deepseek.com/chat/completions", strings.NewReader(string(body)))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(kb)))
-	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	var out struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&out) != nil || len(out.Choices) == 0 || strings.TrimSpace(out.Choices[0].Message.Content) == "" {
-		return "", fmt.Errorf("the AI returned nothing")
-	}
-	return strings.TrimSpace(out.Choices[0].Message.Content), nil
 }
