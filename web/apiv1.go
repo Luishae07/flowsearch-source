@@ -377,7 +377,7 @@ func apiOpenAPI() map[string]any {
 	}
 	return map[string]any{
 		"openapi": "3.0.3",
-		"info":    map[string]any{"title": "Flowsearch API", "version": "1", "description": "Search, suggestions, spelling, site facts, statistics and data dumps. At most 60 requests a minute for each address."},
+		"info":    map[string]any{"title": "Flowsearch API", "version": "1", "description": "Search, suggestions, spelling, site facts, statistics and data dumps. An API key is required (free from https://flowsearch.org/account): at most 10,000 requests a minute for each key."},
 		"servers": []map[string]string{{"url": "/"}},
 		"security": []map[string][]string{{"ApiKey": {}}},
 		"components": map[string]any{"securitySchemes": map[string]any{
