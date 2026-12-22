@@ -85,7 +85,7 @@ func fetchRobotCard(host string) robotCard {
 	// through the VPN, like the webmaster tools' scan (sitemapscan.go): the website never sees the address of this server
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	code, body := scanGet(ctx, "https://"+host+"/robots.txt")
+	code, body := scanFetch(ctx, "https://"+host+"/robots.txt", "&card=1")
 	card.Code = code
 	if code == 200 {
 		text := strings.ToValidUTF8(clip(body, 500<<10), "")
@@ -156,7 +156,7 @@ func robotCardWorker() {
 		card := fetchRobotCard(host)
 		b, err := json.Marshal(card)
 		// no answer may just mean the VPN was not ready: nothing is saved, a later search asks again
-		if err == nil && card.Code != 0 &&os.WriteFile(robotCardFile(host)+".new", b, 0o644) == nil && os.Rename(robotCardFile(host)+".new", robotCardFile(host)) == nil {
+		if err == nil && card.Code != 0 && os.WriteFile(robotCardFile(host)+".new", b, 0o644) == nil && os.Rename(robotCardFile(host)+".new", robotCardFile(host)) == nil {
 			banned := robotBannedList(card.Body)
 			robotCardMu.Lock()
 			robotCardIndex[host] = banned

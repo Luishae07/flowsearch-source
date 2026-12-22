@@ -33,11 +33,14 @@ var (
 	smLoc  = regexp.MustCompile(`<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*</loc>`)
 )
 
-func scanGet(ctx context.Context, address string) (int, string) {
+func scanGet(ctx context.Context, address string) (int, string) { return scanFetch(ctx, address, "") }
+
+// scanFetch is scanGet with more for the fetcher: "&card=1" reads under the name of the robots.txt cards.
+func scanFetch(ctx context.Context, address, extra string) (int, string) {
 	if !strings.HasPrefix(address, "https://") && !strings.HasPrefix(address, "http://") {
 		return 0, ""
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", "http://scanfetch/fetch?url="+url.QueryEscape(address), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://scanfetch/fetch?url="+url.QueryEscape(address)+extra, nil)
 	if err != nil {
 		return 0, ""
 	}
