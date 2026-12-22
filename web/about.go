@@ -36,6 +36,7 @@ func aboutPage(w http.ResponseWriter, r *http.Request) {
 <p>There are no ads, no analytics scripts and no visitor profiles. What is stored, and for how long, is listed piece by piece on the <a href="/privacy">privacy page</a>.</p>
 <h2>Open source</h2>
 <p>The code is open source under the AGPL-3.0: <a href="https://github.com/Luishae07/flowsearch-source">github.com/Luishae07/flowsearch-source</a>. Anybody can run their own copy.</p>
+<p>Flowsearch runs on <a href="https://www.kernel.org/">Linux</a> and <a href="https://www.debian.org/">Debian</a>, and is written in <a href="https://go.dev/">Go</a>. Thank you to everybody who makes them.</p>
 <p>The icon (the globe with a dot on Berlin) is free for everybody under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a> (public domain): use it, change it and share it, no credit needed. It is drawn from the country shapes of <a href="https://www.naturalearthdata.com/">Natural Earth</a> (also public domain). Please do not use it to pass as Flowsearch.</p>
 <p>Leo the lion and Oink the pig are © Flowsearch under the <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International Public License</a> (CC BY-NC-ND 4.0): you may share them with credit to Flowsearch, not for commercial use, and without changes.</p>
 <h2>Build with it</h2>
