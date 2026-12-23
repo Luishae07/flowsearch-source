@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,24 +81,68 @@ func jevPickMeaning(q string, names []string) int {
 	return i
 }
 
-func withWikipedia(q string, de bool, hits []hit) []hit {
+// questionRe: "what is a pretzel", "who was Ada Lovelace", "was ist eine Brezel": the article about the thing asked for is the answer.
+var questionRe = regexp.MustCompile(`(?i)^\s*(?:what(?:'s| is| are| was| were)|who(?:'s| is| was)|define|was ist|was sind|wer ist|wer war)\s+(?:(?:a|an|the|ein|eine|der|die|das)\s+)?(.+?)[\s?!.]*$`)
+
+// questionTopic: the thing a short question asks about, or "" when q is not such a question.
+func questionTopic(q string) string {
+	m := questionRe.FindStringSubmatch(q)
+	if m == nil || len(strings.Fields(m[1])) > 4 {
+		return ""
+	}
+	return m[1]
+}
+
+type wikiResult struct {
+	Title   string `json:"title"`
+	URL     string `json:"url"`
+	Lang    string `json:"lang"`
+	Snippet string `json:"snippet"`
+	Exact   bool   `json:"exact"`
+}
+
+func wikiArticles(q string) []wikiResult {
 	resp, err := wikiMergeHTTP.Get("http://127.0.0.1:8870/search?n=4&q=" + url.QueryEscape(q))
-	if err != nil || resp.StatusCode != 200 {
-		return hits
+	if err != nil {
+		return nil
 	}
 	defer resp.Body.Close()
 	var out struct {
-		Results []struct {
-			Title   string `json:"title"`
-			URL     string `json:"url"`
-			Lang    string `json:"lang"`
-			Snippet string `json:"snippet"`
-			Exact   bool   `json:"exact"`
-		} `json:"results"`
+		Results []wikiResult `json:"results"`
 	}
-	if json.NewDecoder(resp.Body).Decode(&out) != nil {
-		return hits
+	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&out) != nil {
+		return nil
 	}
+	return out.Results
+}
+
+func hasExact(rs []wikiResult) bool {
+	for _, r := range rs {
+		if r.Exact {
+			return true
+		}
+	}
+	return false
+}
+
+func withWikipedia(q string, de bool, hits []hit) []hit {
+	// for a question, the article of its topic is looked up and goes to the very top
+	wq, top := q, 1
+	var found []wikiResult
+	if topic := questionTopic(q); topic != "" {
+		rs := wikiArticles(topic)
+		if !hasExact(rs) && strings.HasSuffix(topic, "s") { // "what are pretzels"
+			topic = strings.TrimSuffix(topic, "s")
+			rs = wikiArticles(topic)
+		}
+		if hasExact(rs) {
+			wq, top, found = topic, 0, rs
+		}
+	}
+	if found == nil {
+		found = wikiArticles(q)
+	}
+	out := struct{ Results []wikiResult }{found}
 	norm := func(u string) string { return strings.TrimSuffix(strings.ToLower(u), "/") }
 	have := map[string]bool{}
 	for _, h := range hits {
@@ -128,7 +173,7 @@ func withWikipedia(q string, de bool, hits []hit) []hit {
 			names = append(names, out.Results[i].Title+": "+clipRunes(out.Results[i].Snippet, 100))
 		}
 		if best < 0 {
-			best = exact[jevPickMeaning(q, names)]
+			best = exact[jevPickMeaning(wq, names)]
 		}
 		for _, i := range exact {
 			if i != best {
@@ -141,13 +186,13 @@ func withWikipedia(q string, de bool, hits []hit) []hit {
 			continue
 		}
 		if r.Exact && have[norm(r.URL)] && !(r.Lang == "de" && !de) {
-			// the main index has this very article, but further down: it moves up to place 2
+			// the main index has this very article, but further down: it moves up to place 2 (to the top for a question)
 			for i := range hits {
 				if norm(hits[i].rec.URL) == norm(r.URL) {
-					if i > 1 {
+					if i > top {
 						h := hits[i]
-						copy(hits[2:i+1], hits[1:i])
-						hits[1] = h
+						copy(hits[top+1:i+1], hits[top:i])
+						hits[top] = h
 					}
 					break
 				}
@@ -160,7 +205,7 @@ func withWikipedia(q string, de bool, hits []hit) []hit {
 		pos := -1
 		switch {
 		case r.Exact:
-			pos = 1
+			pos = top
 		case strings.Contains(strings.ToLower(r.Title), ql) && len(more) > 0:
 			pos, more = more[0], more[1:]
 		}
