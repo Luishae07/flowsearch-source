@@ -5,7 +5,7 @@ package main
 //   * an article whose title is exactly the search (ignoring a bracket like "(programming language)") goes to place 2, right after the first result;
 //   * up to two more articles whose title contains the search go to places 5 and 8;
 //   * an article that the main index has already is not added twice; German articles only for a German search.
-// If the Wikipedia search does not answer within 0.4 seconds, the results are the main index alone.
+// If the Wikipedia search does not answer within 0.7 seconds, the results are the main index alone.
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var wikiMergeHTTP = &http.Client{Timeout: 400 * time.Millisecond}
+var wikiMergeHTTP = &http.Client{Timeout: 700 * time.Millisecond}
 
 func search(q string, de bool) (terms []string, hits []hit, total int, jevMs int64, cut int) {
 	terms, hits, total, jevMs, cut = searchMain(q, de)
