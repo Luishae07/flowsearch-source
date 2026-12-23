@@ -101,8 +101,12 @@ type wikiResult struct {
 	Exact   bool   `json:"exact"`
 }
 
-func wikiArticles(q string) []wikiResult {
-	resp, err := wikiMergeHTTP.Get("http://127.0.0.1:8870/search?n=4&q=" + url.QueryEscape(q))
+func wikiArticles(q string, de bool) []wikiResult {
+	lang := "&lang=en" // an English search: German articles must not take the places
+	if de {
+		lang = ""
+	}
+	resp, err := wikiMergeHTTP.Get("http://127.0.0.1:8870/search?n=4&q=" + url.QueryEscape(q) + lang)
 	if err != nil {
 		return nil
 	}
@@ -130,17 +134,17 @@ func withWikipedia(q string, de bool, hits []hit) []hit {
 	wq, top := q, 1
 	var found []wikiResult
 	if topic := questionTopic(q); topic != "" {
-		rs := wikiArticles(topic)
+		rs := wikiArticles(topic, de)
 		if !hasExact(rs) && strings.HasSuffix(topic, "s") { // "what are pretzels"
 			topic = strings.TrimSuffix(topic, "s")
-			rs = wikiArticles(topic)
+			rs = wikiArticles(topic, de)
 		}
 		if hasExact(rs) {
 			wq, top, found = topic, 0, rs
 		}
 	}
 	if found == nil {
-		found = wikiArticles(q)
+		found = wikiArticles(q, de)
 	}
 	out := struct{ Results []wikiResult }{found}
 	norm := func(u string) string { return strings.TrimSuffix(strings.ToLower(u), "/") }
