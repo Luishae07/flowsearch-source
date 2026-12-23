@@ -3,8 +3,7 @@ package main
 // The AI switch. While the file ai-off exists in the data folder (/media/data/mysearch/ai-off), the generative AI features are off:
 //   - the AI answer box above the results (/api/ai) shows nothing,
 //   - AI mode (/chat, /api/ai-chat) says it is switched off, and its links (menu, home page, More page, mobile page) are hidden,
-//   - the cache warm-up (/api/ai-warm) does nothing.
-// The search itself, Jev's ordering of results, spelling and everything else keep working; nothing is deleted (the code, the saved answers and the key stay).
+// The search itself, Jev's ordering of results, spelling and everything else keep working; nothing is deleted (the code and the key stay).
 // TO SWITCH AI OFF:  touch /media/data/mysearch/ai-off        TO SWITCH IT ON AGAIN:  rm /media/data/mysearch/ai-off     (no restart is needed)
 
 import (

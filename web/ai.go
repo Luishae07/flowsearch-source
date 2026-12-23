@@ -102,22 +102,6 @@ func apiAI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	de := isDE(r)
-	key := aiVer + strings.ToLower(strings.Join(strings.Fields(q), " "))
-	if de {
-		key = "de|" + key
-	}
-	if saved, ok := aiGet(key); ok {
-		var c struct {
-			Text    string  `json:"text"`
-			Sources []aiSrc `json:"sources"`
-		}
-		if json.Unmarshal(saved, &c) == nil && c.Text != "" {
-			line(map[string]any{"sources": c.Sources})
-			line(map[string]string{"delta": c.Text})
-			line(map[string]bool{"done": true})
-			return
-		}
-	}
 	if !aiAllowed(clientIP(r)) || !aiCount() {
 		none()
 		return
@@ -140,8 +124,6 @@ func apiAI(w http.ResponseWriter, r *http.Request) {
 	line(map[string]any{"sources": srcs})
 	line(map[string]string{"delta": pick.text})
 	line(map[string]bool{"done": true})
-	out, _ := json.Marshal(map[string]any{"found": true, "text": pick.text, "sources": srcs})
-	aiPut(key, out)
 }
 
 // warmAuth: the request carries the box's secret token (the cache warm-up script), so it is not rate limited.

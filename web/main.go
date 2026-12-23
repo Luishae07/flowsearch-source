@@ -1425,7 +1425,6 @@ func main() {
 	http.HandleFunc("/api/card", apiCard)
 	http.HandleFunc("/api/geocode", apiGeocode)
 	http.HandleFunc("/api/ai", apiAI)
-	http.HandleFunc("/api/ai-warm", apiAIWarm)
 	http.HandleFunc("/api/stats", apiStats)
 	http.HandleFunc("/news", newsPage)
 	http.HandleFunc("/images", imagesPage)         // NASA pictures with credit lines (nasaimages.go)
