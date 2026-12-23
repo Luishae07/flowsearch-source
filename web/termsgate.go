@@ -5,7 +5,7 @@ package main
 // terms.txt whenever the terms change in a way that matters. The terms, privacy and Impressum pages themselves stay readable, and
 // search engines and other programs are left alone (they are not asked to agree to anything).
 
-const termsVersion = "2026-12-12"
+const termsVersion = "2026-12-23"
 
 const termsGateJS = `<script>(function(){var V='` + termsVersion + `',p=location.pathname;
 if(/^\/(de\/)?(terms|privacy|impressum)/.test(p)||p.indexOf('/api/')===0)return;

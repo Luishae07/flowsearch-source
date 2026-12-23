@@ -6,7 +6,7 @@ Flowsearch is open source under the AGPL-3.0 license. The code is on GitHub, in 
 
 These terms apply to flowsearch.org: the website, the API, the MCP server and the data dumps. On other instances, the terms of use may be different.
 
-The person responsible for flowsearch.org is named in the Impressum. Last updated: 12 December 2026.
+The person responsible for flowsearch.org is named in the Impressum. Last updated: 23 December 2026.
 
 
 What you can do
@@ -20,6 +20,7 @@ You can ask for your website, a page or your screenshots to be removed, or for y
 What you cannot do
 
 Do not use Flowsearch for hacking, DDoSing or any other illegal activity.
+Do not use Flowsearch to make bombs or other weapons, or to plan harm against anyone.
 Do not overload Flowsearch, and do not get around the limits, for example by making many accounts or keys.
 Do not collect the search result pages in bulk. For lots of data, use the API or the daily data dump.
 Do not share, sell or publish your API key. It is yours alone, and you are responsible for what is done with it.
