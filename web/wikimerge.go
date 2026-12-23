@@ -8,10 +8,14 @@ package main
 // If the Wikipedia search does not answer within 0.4 seconds, the results are the main index alone.
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,6 +27,57 @@ func search(q string, de bool) (terms []string, hits []hit, total int, jevMs int
 		return
 	}
 	return terms, withWikipedia(q, de, hits), total, jevMs, cut
+}
+
+var meaningCache sync.Map // search -> the title picked
+
+// jevPickMeaning: which of these articles most people who type q mean (0 when Jev does not answer in time).
+func jevPickMeaning(q string, names []string) int {
+	k := strings.ToLower(strings.TrimSpace(q))
+	if v, ok := meaningCache.Load(k); ok {
+		for i, n := range names {
+			if n == v.(string) {
+				return i
+			}
+		}
+	}
+	key := jevKeyValue()
+	if key == "" {
+		return 0
+	}
+	crit := map[string]string{}
+	for i, n := range names {
+		crit[strconv.Itoa(i)] = n
+	}
+	body, _ := json.Marshal(map[string]any{"model": jevModel, "state": "Search query: " + clipRunes(q, 100),
+		"questions": map[string]any{"m": map[string]any{"type": "choice", "instructions": "Which meaning do most people who type this query want?", "criteria": crit}}})
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "POST", jevURL, bytes.NewReader(body))
+	if err != nil {
+		return 0
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := jevClient.Do(req)
+	if err != nil {
+		return 0
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Answers map[string]struct {
+			Choice string `json:"choice"`
+		} `json:"answers"`
+	}
+	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&out) != nil {
+		return 0
+	}
+	i, err := strconv.Atoi(out.Answers["m"].Choice)
+	if err != nil || i < 0 || i >= len(names) {
+		return 0
+	}
+	meaningCache.Store(k, names[i])
+	return i
 }
 
 func withWikipedia(q string, de bool, hits []hit) []hit {
@@ -55,7 +110,36 @@ func withWikipedia(q string, de bool, hits []hit) []hit {
 	}
 	var add []ins
 	more := []int{4, 7} // places for the articles that only contain the search in their title
+	// Several articles can have the search as their title ("Python (missile)", "Python (programming language)"): only one of them
+	// is treated as the exact match, the plain title if there is one, else the meaning Jev says most people mean.
+	var exact []int
+	for i, r := range out.Results {
+		if r.Exact && (de || r.Lang != "de") {
+			exact = append(exact, i)
+		}
+	}
+	if len(exact) > 1 {
+		best := -1
+		var names []string
+		for _, i := range exact {
+			if !strings.Contains(out.Results[i].Title, "(") && best < 0 {
+				best = i
+			}
+			names = append(names, out.Results[i].Title+": "+clipRunes(out.Results[i].Snippet, 100))
+		}
+		if best < 0 {
+			best = exact[jevPickMeaning(q, names)]
+		}
+		for _, i := range exact {
+			if i != best {
+				out.Results[i].Exact, out.Results[i].Title = false, "" // another meaning: not added
+			}
+		}
+	}
 	for _, r := range out.Results {
+		if r.Title == "" {
+			continue
+		}
 		if r.Exact && have[norm(r.URL)] && !(r.Lang == "de" && !de) {
 			// the main index has this very article, but further down: it moves up to place 2
 			for i := range hits {

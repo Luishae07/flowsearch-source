@@ -189,6 +189,7 @@ func searchMain(q string, de bool) (terms []string, hits []hit, total int, jevMs
 		}
 		sc *= quality(qt, allASCII(q), d.Host, rec)
 		sc *= hostBoost(d.Host, urlPath(rec.URL)) // Wikipedia articles (and any site in rank-boost.txt) come higher (rankboost.go)
+		sc *= pageKind(q, rec.URL)                    // admin pages, numbered lists, single forum posts come lower (rankkind.go)
 		hits = append(hits, hit{h.ID, sc, d, rec})
 	}
 	// a page that was stored more than once (a recrawl found it changed): only the newest version is shown
@@ -303,7 +304,7 @@ func jevReorder(q string, out []hit) ([]hit, int64, int) {
 			cut++
 			continue
 		}
-		r = append(r, ranked{out[i], 0.7*good[i] + 0.3*(1-float64(i)/float64(n)), good[i], keep[i]})
+		r = append(r, ranked{out[i], (0.7*good[i] + 0.3*(1-float64(i)/float64(n))) * pageKind(q, out[i].rec.URL), good[i], keep[i]})
 	}
 	sort.SliceStable(r, func(a, b int) bool { return r[a].v > r[b].v })
 	kept := make([]hit, 0, len(out))

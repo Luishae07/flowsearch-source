@@ -92,7 +92,7 @@ func jevScoresWith(client *http.Client, ctx context.Context, query string, items
 	}
 	for i := range items {
 		n := i + 1
-		qs[fmt.Sprintf("r%d", n)] = yn(fmt.Sprintf("Is [%d] a good answer to the query?", n), "wanted", "off topic or weak")
+		qs[fmt.Sprintf("r%d", n)] = yn(fmt.Sprintf("Is [%d] what most people typing this query want?", n), "the main, official or best-known meaning", "a rare meaning, off topic or weak")
 		qs[fmt.Sprintf("k%d", n)] = yn(fmt.Sprintf("Would the searcher care about [%d]?", n), "related", "nonsense or spam")
 		qs[fmt.Sprintf("a%d", n)] = yn(fmt.Sprintf("Is [%d] adult content?", n), "adult or sexual", "ordinary (news, health, education are fine)")
 		if i > 0 {
