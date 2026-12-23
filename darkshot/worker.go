@@ -76,7 +76,9 @@ func (c *crew) myTurn() func() {
 		say("vpn lock: %v", err)
 		os.Exit(1)
 	}
-	run(90*time.Second, filepath.Join(c.here, "vpn.sh"), c.args()...)
+	if _, err := run(4*time.Minute, filepath.Join(c.here, "vpn.sh"), c.args()...); err != nil { // long: vpn.sh may try spare servers
+		say("vpn: no tunnel carries traffic: %v", err)
+	}
 	return release
 }
 
@@ -125,7 +127,7 @@ func (c *crew) noteExit() {
 	if name != "us" {
 		args = []string{c.place}
 	}
-	if _, err := run(90*time.Second, filepath.Join(c.here, "vpn.sh"), args...); err != nil {
+	if _, err := run(4*time.Minute, filepath.Join(c.here, "vpn.sh"), args...); err != nil {
 		say("could not look up the VPN address: %v", err)
 		return
 	}
