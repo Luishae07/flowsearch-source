@@ -1012,8 +1012,21 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 		tabSearch(w, r, q, t)
 		return
 	}
+	// the box between the results (shopping, videos, forums) is chosen and built while the search runs, not after it
 	vch := make(chan string, 1)
-	go func() { vch <- jevVertical(q) }()
+	boxReq := r.Clone(context.Background()) // it may finish after this request has been answered
+	wantBox := pg == 1 && !strings.Contains(strings.ToLower(q), "site:")
+	go func() {
+		kindOfBox := jevVertical(q)
+		box := ""
+		if wantBox && (kindOfBox != "" || forumBoxFits(q)) {
+			if kindOfBox == "" {
+				kindOfBox = "forums" // Jev chose no box (or did not answer), but the forums have many posts about exactly this
+			}
+			box = verticalBlock(boxReq, q, kindOfBox)
+		}
+		vch <- box
+	}()
 	kind := r.URL.Query().Get("kind")
 	a := adultScrub(runWith(q, pg, per, isDE(r), kind))
 	// Like Google: a search that finds (almost) nothing and has an obvious spelling fix is run again with the fix, and the page says so
@@ -1074,11 +1087,12 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 		b.WriteString(scard)
 	}
 	vblock := ""
-	vk := <-vch
-	if vk != "" && pg == 1 && a.Total > 0 && !strings.Contains(strings.ToLower(q), "site:") {
-		vblock = verticalBlock(r, q, vk)
-	} else if vk == "" && pg == 1 && a.Total > 0 && !strings.Contains(strings.ToLower(q), "site:") && forumBoxFits(q) {
-		vblock = verticalBlock(r, q, "forums") // Jev chose no box (or did not answer), but the forums have many posts about exactly this
+	select {
+	case box := <-vch:
+		if a.Total > 0 {
+			vblock = box
+		}
+	case <-time.After(700 * time.Millisecond): // the results do not wait longer than this for the box
 	}
 	for ri, x := range a.Results {
 		if ri == 4 && vblock != "" { // like Google: after the first web results
