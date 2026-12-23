@@ -23,11 +23,39 @@ import (
 var wikiMergeHTTP = &http.Client{Timeout: 700 * time.Millisecond}
 
 func search(q string, de bool) (terms []string, hits []hit, total int, jevMs int64, cut int) {
+	if strings.Contains(strings.ToLower(q), "site:") {
+		return searchMain(q, de)
+	}
+	// Wikipedia is asked while the main index is searched, not after it
+	wiki := make(chan wikiAnswer, 1)
+	go func() { wiki <- wikiLookup(q, de) }()
 	terms, hits, total, jevMs, cut = searchMain(q, de)
-	if strings.Contains(strings.ToLower(q), "site:") || len(hits) == 0 {
+	if len(hits) == 0 {
 		return
 	}
-	return terms, withWikipedia(q, de, hits), total, jevMs, cut
+	return terms, withWikipedia(q, de, hits, <-wiki), total, jevMs, cut
+}
+
+// wikiAnswer: the articles found, what was looked up (the topic, for a question) and the place of an exact one.
+type wikiAnswer struct {
+	found []wikiResult
+	wq    string
+	top   int
+}
+
+func wikiLookup(q string, de bool) wikiAnswer {
+	// for a question, the article of its topic is looked up and goes to the very top
+	if topic := questionTopic(q); topic != "" {
+		rs := wikiArticles(topic, de)
+		if !hasExact(rs) && strings.HasSuffix(topic, "s") { // "what are pretzels"
+			topic = strings.TrimSuffix(topic, "s")
+			rs = wikiArticles(topic, de)
+		}
+		if hasExact(rs) {
+			return wikiAnswer{rs, topic, 0}
+		}
+	}
+	return wikiAnswer{wikiArticles(q, de), q, 1}
 }
 
 var meaningCache sync.Map // search -> the title picked
@@ -129,24 +157,9 @@ func hasExact(rs []wikiResult) bool {
 	return false
 }
 
-func withWikipedia(q string, de bool, hits []hit) []hit {
-	// for a question, the article of its topic is looked up and goes to the very top
-	wq, top := q, 1
-	var found []wikiResult
-	if topic := questionTopic(q); topic != "" {
-		rs := wikiArticles(topic, de)
-		if !hasExact(rs) && strings.HasSuffix(topic, "s") { // "what are pretzels"
-			topic = strings.TrimSuffix(topic, "s")
-			rs = wikiArticles(topic, de)
-		}
-		if hasExact(rs) {
-			wq, top, found = topic, 0, rs
-		}
-	}
-	if found == nil {
-		found = wikiArticles(q, de)
-	}
-	out := struct{ Results []wikiResult }{found}
+func withWikipedia(q string, de bool, hits []hit, wa wikiAnswer) []hit {
+	wq, top := wa.wq, wa.top
+	out := struct{ Results []wikiResult }{wa.found}
 	norm := func(u string) string { return strings.TrimSuffix(strings.ToLower(u), "/") }
 	have := map[string]bool{}
 	for _, h := range hits {
