@@ -60,18 +60,26 @@ up() {
   return 1
 }
 
-up "$conf" && exit 0
-echo "vpn.sh: $(basename "$conf") carries no traffic, trying the spares" >&2
+# when every server of a country has just failed, they are not tried again for 30 minutes (each try costs most of a minute)
+dead=/run/flowsearch-vpn.dead-$(basename "$conf")
+recently_dead() { [ -n "$(find "$dead" -mmin -30 2>/dev/null)" ]; }
+if ! recently_dead; then
+  up "$conf" && { rm -f "$dead"; exit 0; }
+  echo "vpn.sh: $(basename "$conf") carries no traffic, trying the spares" >&2
+fi
 for spare in "$conf".*; do
+  recently_dead && break
   [ -e "$spare" ] || continue
   case "$spare" in *.old) continue ;; esac
   cmp -s "$spare" "$conf" && continue
   if up "$spare"; then
     cp -p "$spare" "$conf"
+    rm -f "$dead"
     echo "vpn.sh: switched to $(basename "$spare")" >&2
     exit 0
   fi
 done
+recently_dead || : > "$dead"
 if [ -z "$1" ] && up /srv/secrets/proton_wg_eu.conf; then
   : > $fallback
   echo "vpn.sh: no US server works, pictures go through the Dutch exit" >&2
