@@ -31,8 +31,8 @@ import (
 
 const (
 	powFree     = 3  // searches after every solved puzzle; the first search already needs one
-	powBaseBits = 15 // about a second in a browser
-	powMaxBits  = 19
+	powBaseBits = 17 // a few seconds in a browser, four times the work of 15
+	powMaxBits  = 21
 	powIgnored  = 5  // so many puzzles without a single solution: not a person with a browser
 	powMostDay  = 30 // solved puzzles in one unbroken visit; beyond that a program is at work
 	powBusyNet  = 20 // puzzles asked by one network in an hour before its puzzles get harder
