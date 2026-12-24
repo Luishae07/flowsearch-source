@@ -140,7 +140,7 @@ The content of the pages that Flowsearch finds belongs to their owners and autho
 
 ## Rules
 
-- The API allows 60 requests a minute per address, or 10,000 a minute with an API key made on [/account](`+siteOrigin+`/account).
+- The API needs a free API key made on [/account](`+siteOrigin+`/account): send it in the header X-API-Key. A key may make 10,000 requests a minute. Without a key the API answers with a bot check.
 - [Terms of use](`+siteOrigin+`/terms), [privacy](`+siteOrigin+`/privacy) and [legal notice](`+siteOrigin+`/impressum.txt).
 - [robots.txt](`+siteOrigin+`/robots.txt) and the [sitemap](`+siteOrigin+`/sitemap.xml) say what crawlers may read.
 `)
