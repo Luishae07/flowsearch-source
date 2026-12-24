@@ -53,7 +53,7 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 .wm .note{color:var(--dim);font-size:13px}
 </style>
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div id=wmap></div>
-<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Map: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
+<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
 <script type=module>
 const note=document.getElementById('wmn');
 try{
@@ -64,7 +64,12 @@ note.textContent=pins.length.toLocaleString('en')+' websites with pictures. Zoom
 const at={};
 for(const p of pins){const k=p.lat.toFixed(3)+','+p.lon.toFixed(3);const n=at[k]=(at[k]||0)+1;
   if(n>1){const a=n*2.4,r=0.004*Math.sqrt(n);p.lat+=r*Math.sin(a);p.lon+=r*Math.cos(a)/Math.max(.2,Math.cos(p.lat*Math.PI/180));}}
-const map=new lib.Map({container:'wmap',style:'https://tiles.openfreemap.org/styles/dark',center:[10,35],zoom:1.5});
+// satellite pictures (Sentinel-2 cloudless by EOX) with OpenFreeMap's names and borders on top
+const style=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
+style.sources.sat={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:13,
+  attribution:'Sentinel-2 cloudless by EOX (CC BY 4.0, modified Copernicus Sentinel data 2016)'};
+style.layers=[{id:'sat',type:'raster',source:'sat'},...style.layers.filter(l=>l.type==='symbol'||(l.type==='line'&&/boundary/.test(l.id)))];
+const map=new lib.Map({container:'wmap',style,center:[10,35],zoom:1.5});
 map.addControl(new lib.NavigationControl());
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function open(p){
