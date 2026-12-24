@@ -983,7 +983,7 @@ func searchPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", 302)
 		return
 	}
-	if limited(r) {
+	if searchJailed(r) || limited(r) {
 		w.WriteHeader(429)
 		fmt.Fprint(w, page(q, q, `<div class=empty><h2>Slow down a little</h2><p>That was a lot of searches in a minute. Try again in a moment.</p><p>Collecting results with a program? Do not scrape the search: use the <a href="/data">daily data dump</a> or a <a href="/developers#keys">free API key</a>.</p></div>`))
 		return
