@@ -53,7 +53,7 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 .wm .note{color:var(--dim);font-size:13px}
 </style>
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div id=wmap></div>
-<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos when zoomed in: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
+<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos when zoomed in: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
 <script type=module>
 const note=document.getElementById('wmn');
 try{
@@ -83,8 +83,14 @@ for(const [id,url,w,so,e,n,from,credit] of aerial)
   style.sources[id]={type:'raster',tiles:[url.startsWith('/')?location.origin+url:url],tileSize:256,bounds:[w,so,e,n],minzoom:from,maxzoom:18,attribution:credit};
 style.layers=[{id:'sat',type:'raster',source:'sat'},...aerial.map(a=>({id:a[0],type:'raster',source:a[0],minzoom:a[6]})),
   ...style.layers.filter(l=>l.type==='symbol'||(l.type==='line'&&/boundary/.test(l.id)))];
-const map=new lib.Map({container:'wmap',style,center:[10,35],zoom:1.5});
-map.addControl(new lib.NavigationControl());
+// a globe with air around it, and real mountains (height tiles from Mapterhorn)
+style.projection={type:'globe'};
+style.sky={'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,.5,8,0]};
+style.sources.dem={type:'raster-dem',tiles:['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],encoding:'terrarium',tileSize:512,maxzoom:14,
+  attribution:'<a href="https://mapterhorn.com/attribution">Mapterhorn</a>'};
+style.terrain={source:'dem',exaggeration:1.2};
+const map=new lib.Map({container:'wmap',style,center:[10,35],zoom:1.8,maxPitch:75});
+map.addControl(new lib.NavigationControl({visualizePitch:true}));
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function open(p){
   const d=el('div');d.className='wmpop';
