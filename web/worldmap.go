@@ -93,8 +93,13 @@ class Heights{
 }
 const viewer=new C.Viewer('wmap',{baseLayer:false,terrainProvider:new Heights(),animation:false,timeline:false,geocoder:false,baseLayerPicker:false,
   sceneModePicker:false,navigationHelpButton:false,homeButton:true,fullscreenButton:true,fullscreenElement:'wmbox',infoBox:false,selectionIndicator:false,
-  requestRenderMode:true,maximumRenderTimeChange:Infinity,msaaSamples:1,orderIndependentTranslucency:false});
+  requestRenderMode:true,maximumRenderTimeChange:Infinity,msaaSamples:1,orderIndependentTranslucency:false,showRenderLoopErrors:false});
 const scene=viewer.scene,camera=viewer.camera,globe=scene.globe;
+// a drawing error would stop the globe: name it, and start drawing again (a few times at most)
+let restarts=0;
+scene.renderError.addEventListener((s,e)=>{console.warn(e);
+  note.textContent='Drawing problem: '+((e&&(e.stack||e.message))||e||'no details from the browser').toString().slice(0,200);
+  if(restarts++<3)setTimeout(()=>{viewer.useDefaultRenderLoop=true},500)});
 // against lag: draw only when something changes, a little less detail, no extra effects
 scene.postProcessStages.fxaa.enabled=false;scene.fog.density=4e-4;
 viewer.clock.currentTime=C.JulianDate.now();viewer.clock.shouldAnimate=true;
@@ -210,7 +215,7 @@ async function sync(){
     if(t!==token)return;
     scene.primitives.add(prim);current={s:best,prim};globe.depthTestAgainstTerrain=false;
     say(best.t+' · 3D scan by '+best.o);stand(current,t)
-  }catch(e){if(t===token){say('Could not load '+best.t+': '+(e.message||e));console.warn(e)}}
+  }catch(e){if(t===token){say('Could not load '+best.t+': '+((e&&e.message)||'its host did not answer'));console.warn(e)}}
 }
 camera.moveEnd.addEventListener(()=>sync().catch(console.warn));
 
@@ -231,7 +236,7 @@ find.addEventListener('change',()=>{const v=find.value.trim().toLowerCase();if(!
   const p=pins.find(x=>x.host===v)||pins.find(x=>x.host.includes(v)||x.name.toLowerCase().includes(v));
   if(!p){note.textContent='No website like that on the map.';return}
   open(p);flyTo(p.lon,p.lat,1200)});
-}catch(e){note.textContent='The map could not be loaded: '+(e.message||e);console.warn(e)}
+}catch(e){note.textContent='The map could not be loaded: '+((e&&e.message)||e||'no details from the browser');console.warn(e)}
 </script>`
 
 func init() {
