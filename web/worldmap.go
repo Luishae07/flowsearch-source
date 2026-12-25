@@ -104,7 +104,7 @@ const scene=viewer.scene,camera=viewer.camera,globe=scene.globe;
 // a drawing error would stop the globe: name it, and start drawing again (a few times at most)
 let restarts=0;
 scene.renderError.addEventListener((s,e)=>{console.warn(e);
-  note.textContent='Drawing problem: '+((e&&(e.stack||e.message))||e||'no details from the browser').toString().slice(0,200);
+  note.textContent='Drawing problem: '+((e&&(e.message||e.stack))||e||'no details from the browser').toString().slice(0,600);
   if(restarts++<3)setTimeout(()=>{viewer.useDefaultRenderLoop=true},500)});
 // against lag: draw only when something changes, a little less detail, no extra effects
 scene.postProcessStages.fxaa.enabled=false;scene.fog.density=4e-4;
