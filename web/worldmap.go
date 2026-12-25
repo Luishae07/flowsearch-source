@@ -70,7 +70,7 @@ const worldmapBody = `<link rel=stylesheet href=/meshlib/cesium/Widgets/widgets.
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
 <input id=wmfind list=wmlist placeholder="Search a website or a city…" autocomplete=off><datalist id=wmlist></datalist>
 <div id=wmscan hidden></div><div id=wmctl><button data-a=in title="Zoom in">+</button><button data-a=out title="Zoom out">−</button><button data-a=left title="Turn left">⟲</button><button data-a=right title="Turn right">⟳</button><button data-a=tilt title="Tilt: 3D or from above">3D</button><button data-a=north title="North up">N</button></div><div id=wminfo hidden></div></div>
-<details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>, satellite models from <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
+<details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Pictures of the Earth: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Satellite orbits from <a href="https://celestrak.org">CelesTrak</a>, satellite models from <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a>; Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
 <script>window.CESIUM_BASE_URL='/meshlib/cesium/';</script>
 <script src=/meshlib/cesium/Cesium.js></script>
 <script type=module>
@@ -119,36 +119,9 @@ if(lite)globe.tileCacheSize=30;viewer.resolutionScale=sharp;
 camera.moveStart.addEventListener(()=>{viewer.resolutionScale=1});
 camera.moveEnd.addEventListener(()=>{viewer.resolutionScale=sharp;scene.requestRender()});
 const add=(opt,layer)=>{const l=new C.ImageryLayer(new C.UrlTemplateImageryProvider(opt),layer);viewer.imageryLayers.add(l);return l};
-const sentinel=add({url:'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',maximumLevel:13,credit:'Sentinel-2 cloudless by EOX'});
-const marble=add({url:'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',maximumLevel:8,credit:'NASA Blue Marble'});
-add({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'},{minimumTerrainLevel:7});
-// sharp aerial photos over it: [address, west, south, east, north, from level, credit]
-const aerial=[
-  ['/api/naip.bin?z={z}&y={y}&x={x}',-125,24.4,-66.9,49.4,12,'USDA NAIP'],
-  ['/api/aerial?src=es&z={z}&y={y}&x={x}',-9.4,35.9,3.4,43.8,12,'PNOA © IGN España (CC BY 4.0)'],
-  ['/api/aerial?src=fr&z={z}&y={y}&x={x}',-5.2,41.3,9.6,51.1,12,'© IGN France'],
-  ['/api/aerial?src=at&z={z}&y={y}&x={x}',9.5,46.4,17.2,49.0,12,'basemap.at (CC BY 4.0)'],
-  ['/api/aerial?src=ch&z={z}&y={y}&x={x}',5.9,45.8,10.5,47.8,12,'© swisstopo']];
-for(const [s,w,so,e,n] of [['bavaria',8.97,47.27,13.84,50.57],['lower-saxony',6.65,51.29,11.6,53.9],['mecklenburg',10.59,53.11,14.42,54.69],['hesse',7.77,49.39,10.24,51.66],
-  ['rhineland',6.11,48.97,8.51,50.94],['saarland-nrw',5.87,50.32,9.46,52.53],['saxony-anhalt',10.56,50.94,13.19,53.04],['thuringia',9.87,50.2,12.65,51.65],
-  ['saxony',11.87,50.17,15.04,51.69],['brandenburg',11.27,51.36,14.77,53.56],['berlin2024',13.09,52.34,13.76,52.68]])
-  aerial.push(['https://mesh.flowsearch.org/dop/'+s+'/{z}/{x}/{y}.png',w,so,e,n,13,'© GeoBasis-DE, survey offices of the German states']);
-for(const [url,w,so,e,n,from,credit] of aerial)
-  add({url,maximumLevel:19,rectangle:C.Rectangle.fromDegrees(w,so,e,n),credit},{minimumTerrainLevel:from});
-// clouds: our grey picture of the whole world (white = cloud) made see-through
-let clouds=null;
-if(!lite)fetch('/api/clouds').then(r=>r.ok?r.blob():Promise.reject(r.status)).then(createImageBitmap).then(async img=>{
-  const c=el('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
-  const d=g.getImageData(0,0,c.width,c.height),a=d.data;
-  for(let i=0;i<a.length;i+=4){a[i+3]=a[i];a[i]=a[i+1]=a[i+2]=255}
-  g.putImageData(d,0,0);
-  clouds=viewer.imageryLayers.addImageryProvider(await C.SingleTileImageryProvider.fromUrl(c.toDataURL(),{rectangle:C.Rectangle.MAX_VALUE}));
-  scene.requestRender()}).catch(console.warn);
-marble.saturation=1.15;marble.contrast=1.05;
-// Blue Marble and clouds belong to the view from far out; only what can be seen is downloaded and drawn
-scene.preRender.addEventListener(()=>{const h=camera.positionCartographic.height,far=Math.max(0,Math.min(1,(h-3e5)/1.5e6));
-  marble.alpha=far;marble.show=far>0;sentinel.show=far<1;if(clouds){clouds.alpha=far*.7;clouds.show=far>0}
-  globe.maximumScreenSpaceError=h>1e6?1.5:2});
+// one picture source from space to the street, so nothing looks patched together
+add({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'});
+globe.maximumScreenSpaceError=1.7;
 camera.setView({destination:C.Cartesian3.fromDegrees(10,35,2e7)});
 
 // the website dots
