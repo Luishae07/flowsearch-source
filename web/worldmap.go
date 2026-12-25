@@ -42,12 +42,35 @@ func worldmapPage(w http.ResponseWriter, r *http.Request) {
 
 const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibre-gl.css>
 <style>
-.wm{max-width:1200px;margin:0 auto;padding:12px 16px}
-.wm h1{margin:6px 0}
-#wmap{height:75vh;border-radius:14px;overflow:hidden;background-color:#05070d;
+.wm{max-width:1500px;margin:0 auto;padding:8px 12px}
+.wm h1{margin:4px 0;font-size:18px}
+.wmbox{position:relative;height:84vh;min-height:480px;overflow:hidden;background:#05070d;color:#fff;font-family:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.06em}
+.wmbox [hidden]{display:none!important}
+#wmap{position:absolute;inset:0;background-color:#05070d;
   background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 160px,#cfd8ff,transparent),radial-gradient(1.5px 1.5px at 170px 60px,#fff,transparent),radial-gradient(1px 1px at 230px 200px,#aab6e8,transparent),radial-gradient(1px 1px at 130px 250px,#fff,transparent);
   background-size:260px 280px}
-#wmfind{width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:1px solid #333a4d;background:#141722;color:#eaedf4;font:15px system-ui,sans-serif}
+.wmglass{position:absolute;z-index:2;background:rgba(12,22,38,.84);backdrop-filter:blur(12px);border:0 solid rgba(255,255,255,.14)}
+#wmtop{top:0;left:0;right:0;display:flex;align-items:center;gap:22px;height:52px;padding:0 20px;border-bottom-width:1px;text-transform:uppercase;font-size:14px}
+#wmtop a{color:#fff;text-decoration:none;opacity:.7}
+#wmtop b{font-size:22px;font-weight:600;border-left:1px solid rgba(255,255,255,.25);padding-left:22px}
+#wmtop span{margin-left:auto;opacity:.6;white-space:nowrap;overflow:hidden}
+#wmbar{left:0;right:0;bottom:0;display:flex;align-items:stretch;gap:2px;height:56px;padding:0 0 0 12px;border-top-width:1px}
+#wmbar button{background:none;border:0;color:#fff;padding:0 18px;font:600 15px "Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+#wmbar button:hover{background:rgba(255,255,255,.12)}
+#wmbar #wmgo{margin-left:auto;background:#0a84ff;font-size:22px;padding:0 60px}
+#wmbar #wmgo:hover{background:#fff;color:#0c1626}
+#wmbar #wmgo:disabled{background:#2b3a52;color:#7d8ba3;cursor:default}
+.wmpanel{top:66px;width:300px;max-width:calc(100% - 32px)}
+.wmpanel h2{display:flex;justify-content:space-between;margin:0;padding:10px 14px;font-size:13px;font-weight:600;text-transform:uppercase;background:#fff;color:#0c1626}
+.wmpanel h2 button{background:none;border:0;color:#0c1626;font-size:16px;cursor:pointer;line-height:1}
+#wmsearch{left:16px}
+#wmfind{width:calc(100% - 24px);box-sizing:border-box;margin:12px;padding:10px;border:0;border-bottom:2px solid #0a84ff;border-radius:0;background:rgba(0,0,0,.35);color:#fff;font:14px system-ui,sans-serif}
+#wminfo{right:16px;max-height:calc(100% - 140px);overflow:auto}
+#wminfo h3{margin:12px 14px 2px;font-size:24px;font-weight:600;text-transform:uppercase}
+#wminfo p{margin:2px 14px;font-size:14px;opacity:.75}
+#wminfo img{display:block;width:calc(100% - 28px);margin:10px 14px}
+.wmbox .maplibregl-ctrl-bottom-left,.wmbox .maplibregl-ctrl-bottom-right{bottom:58px}
+@media(max-width:700px){#wminfo{top:auto;bottom:66px;max-height:45%}#wmtop span{display:none}#wmbar #wmgo{padding:0 22px}}
 .wmcard{width:120px;cursor:pointer;background:#141722;border:1px solid #333a4d;border-radius:8px;overflow:hidden;color:#eaedf4;font:600 11px system-ui,sans-serif}
 .wmcard img{width:120px;height:68px;object-fit:cover;display:block}
 .wmcard span{display:block;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -55,7 +78,11 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 .wmpop img{width:100%;border-radius:6px;margin-top:6px;display:block}
 .wm .note{color:var(--dim);font-size:13px}
 </style>
-<div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><input id=wmfind list=wmlist placeholder="Fly to a website… (apple.com, mozilla.org)" autocomplete=off><datalist id=wmlist></datalist><div id=wmap></div>
+<div class=wm><h1>World map of websites</h1><div class=wmbox id=wmbox><div id=wmap></div>
+<div id=wmtop class=wmglass><a href="/">‹ Flowsearch</a><b>World map</b><span id=wmn>Loading…</span></div>
+<div id=wmsearch class="wmglass wmpanel"><h2>Website</h2><input id=wmfind list=wmlist placeholder="Search a website…" autocomplete=off><datalist id=wmlist></datalist></div>
+<div id=wminfo class="wmglass wmpanel" hidden></div>
+<div id=wmbar class=wmglass><button id=wmhome type=button>Globe view</button><button id=wmrandom type=button>Random</button><button id=wmgo type=button disabled>Visit ▸</button></div></div>
 <p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos when zoomed in: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
 <script type=module>
 const note=document.getElementById('wmn');
@@ -95,8 +122,8 @@ style.sky={'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,.5,8,0]};
 style.sources.dem={type:'raster-dem',tiles:['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],encoding:'terrarium',tileSize:512,maxzoom:14,
   attribution:'<a href="https://mapterhorn.com/attribution">Mapterhorn</a>'};
 const map=new lib.Map({container:'wmap',style,center:[10,35],zoom:1.8,maxPitch:75});
-map.addControl(new lib.NavigationControl({visualizePitch:true}));
-map.addControl(new lib.FullscreenControl());
+map.addControl(new lib.NavigationControl({visualizePitch:true}),'bottom-left');
+map.addControl(new lib.FullscreenControl({container:document.getElementById('wmbox')}),'bottom-left');
 // mountains only when near: far away they cannot be seen and only cost downloads
 let high=false;
 map.on('zoom',()=>{const near=map.getZoom()>=8;if(near!==high){high=near;map.setTerrain(near?{source:'dem',exaggeration:1.2}:null)}});
@@ -108,18 +135,24 @@ map.on('moveend',turn);map.once('load',turn);
 // search: type a website or a name, and fly there
 const find=document.getElementById('wmfind'),list=document.getElementById('wmlist');
 for(const p of pins){const o=document.createElement('option');o.value=p.host;o.label=p.name;list.append(o)}
+const goTo=p=>{spin=false;open(p);map.flyTo({center:[p.lon,p.lat],zoom:15,pitch:55,speed:1.4})};
 find.addEventListener('change',()=>{const v=find.value.trim().toLowerCase();if(!v)return;
   const p=pins.find(x=>x.host===v)||pins.find(x=>x.host.includes(v)||x.name.toLowerCase().includes(v));
   if(!p){note.textContent='No website like that on the map.';return}
-  spin=false;map.flyTo({center:[p.lon,p.lat],zoom:15,pitch:55,speed:1.4});map.once('moveend',()=>open(p))});
+  goTo(p)});
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
+// the panel on the right shows the chosen website; the big button opens its page
+const info=document.getElementById('wminfo'),visit=document.getElementById('wmgo');
+let chosen=null;
 function open(p){
-  const d=el('div');d.className='wmpop';
-  d.append(el('b',p.name),el('div',[p.place,p.pages+(p.pages===1?' picture':' pictures')].filter(Boolean).join(' · ')));
-  for(const s of p.shots.slice(0,3)){const i=el('img');i.src=s;i.alt='';i.loading='lazy';d.append(i)}
-  const a=el('a',p.host);a.href='/site/'+encodeURIComponent(p.host);d.append(a);
-  new lib.Popup({maxWidth:'280px'}).setLngLat([p.lon,p.lat]).setDOMContent(d).addTo(map);
+  chosen=p;visit.disabled=false;info.hidden=false;
+  const head=el('h2','Information'),x=el('button','✕');x.type='button';x.onclick=()=>{info.hidden=true;chosen=null;visit.disabled=true};head.append(x);
+  info.replaceChildren(head,el('h3',p.name),el('p',p.host),el('p',[p.place,p.pages+(p.pages===1?' picture':' pictures')].filter(Boolean).join(' · ')),el('p',p.lat.toFixed(4)+', '+p.lon.toFixed(4)));
+  for(const s of p.shots.slice(0,3)){const i=el('img');i.src=s;i.alt='';i.loading='lazy';info.append(i)}
 }
+visit.onclick=()=>{if(chosen)location.href='/site/'+encodeURIComponent(chosen.host)};
+document.getElementById('wmrandom').onclick=()=>{if(pins.length)goTo(pins[Math.floor(Math.random()*pins.length)])};
+document.getElementById('wmhome').onclick=()=>{spin=false;map.flyTo({center:[10,35],zoom:1.8,pitch:0,bearing:0})};
 map.on('load',()=>{
   map.addSource('sites',{type:'geojson',cluster:true,clusterRadius:40,clusterMaxZoom:9,data:{type:'FeatureCollection',
     features:pins.map((p,i)=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{i}}))}});
