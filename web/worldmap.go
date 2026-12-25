@@ -70,7 +70,7 @@ const worldmapBody = `<link rel=stylesheet href=/meshlib/cesium/Widgets/widgets.
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
 <input id=wmfind list=wmlist placeholder="Search a website or a city…" autocomplete=off><datalist id=wmlist></datalist>
 <div id=wmscan hidden></div><div id=wmctl><button data-a=in title="Zoom in">+</button><button data-a=out title="Zoom out">−</button><button data-a=left title="Turn left">⟲</button><button data-a=right title="Turn right">⟳</button><button data-a=tilt title="Tilt: 3D or from above">3D</button><button data-a=north title="North up">N</button></div><div id=wminfo hidden></div></div>
-<details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Pictures of the Earth: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Satellite orbits from <a href="https://celestrak.org">CelesTrak</a>, satellite models from <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a>; Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
+<details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Pictures of the Earth: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Satellite orbits from <a href="https://celestrak.org">CelesTrak</a>, satellite models from <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a>; Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
 <script>window.CESIUM_BASE_URL='/meshlib/cesium/';</script>
 <script src=/meshlib/cesium/Cesium.js></script>
 <script type=module>
@@ -119,9 +119,38 @@ if(lite)globe.tileCacheSize=30;viewer.resolutionScale=sharp;
 camera.moveStart.addEventListener(()=>{viewer.resolutionScale=1});
 camera.moveEnd.addEventListener(()=>{viewer.resolutionScale=sharp;scene.requestRender()});
 const add=(opt,layer)=>{const l=new C.ImageryLayer(new C.UrlTemplateImageryProvider(opt),layer);viewer.imageryLayers.add(l);return l};
-// one picture source from space to the street, so nothing looks patched together
-add({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'});
-globe.maximumScreenSpaceError=1.7;
+globe.maximumScreenSpaceError=lite?1.7:1.33;
+// real aerial photos (taken from planes) where survey offices give them away: [address, west, south, east, north, from level]
+const aerial=[];
+for(const [s,w,so,e,n] of [['berlin2024',13.09,52.34,13.76,52.68],['bavaria',8.97,47.27,13.84,50.57],['lower-saxony',6.65,51.29,11.6,53.9],['mecklenburg',10.59,53.11,14.42,54.69],['hesse',7.77,49.39,10.24,51.66],
+  ['rhineland',6.11,48.97,8.51,50.94],['saarland-nrw',5.87,50.32,9.46,52.53],['saxony-anhalt',10.56,50.94,13.19,53.04],['thuringia',9.87,50.2,12.65,51.65],
+  ['saxony',11.87,50.17,15.04,51.69],['brandenburg',11.27,51.36,14.77,53.56]])
+  aerial.push(['https://mesh.flowsearch.org/dop/'+s+'/{z}/{x}/{y}.png',w,so,e,n,13]);
+aerial.push(['/api/aerial?src=ch&z={z}&y={y}&x={x}',5.9,45.8,10.5,47.8,11],['/api/aerial?src=at&z={z}&y={y}&x={x}',9.5,46.4,17.2,49.0,11],
+  ['/api/aerial?src=fr&z={z}&y={y}&x={x}',-5.2,41.3,9.6,51.1,11],['/api/aerial?src=es&z={z}&y={y}&x={x}',-9.4,35.9,3.4,43.8,11],['/api/naip.bin?z={z}&y={y}&x={x}',-125,24.4,-66.9,49.4,11]);
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const world=new C.UrlTemplateImageryProvider({url:ESRI,maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'});
+const earth=new C.UrlTemplateImageryProvider({url:ESRI,maximumLevel:19});
+const fill=(url,x,y,z)=>url.replace('{z}',z).replace('{x}',x).replace('{y}',y);
+const picture=async url=>{const r=await fetch(url);if(!r.ok)throw new Error(r.status);return createImageBitmap(await r.blob())};
+// a tile with aerial photos is made of them alone; Esri only fills what they leave empty (outside a border)
+async function photograph(x,y,z,list){
+  const c=el('canvas');c.width=c.height=256;const g=c.getContext('2d',{willReadFrequently:true}),part=el('canvas');part.width=part.height=256;
+  const p=part.getContext('2d',{willReadFrequently:true});let empty=65536;
+  for(const a of list.slice(0,3)){
+    try{p.clearRect(0,0,256,256);p.drawImage(await picture(fill(a[0],x,y,z)),0,0,256,256)}catch(e){continue}
+    const d=p.getImageData(0,0,256,256),q=d.data;
+    for(let i=0;i<q.length;i+=4)if(q[i]>253&&q[i+1]>253&&q[i+2]>253)q[i+3]=0; // white means: no photo here
+    p.putImageData(d,0,0);g.globalCompositeOperation='destination-over';g.drawImage(part,0,0);
+    const all=g.getImageData(0,0,256,256).data;empty=0;for(let i=3;i<all.length;i+=4)if(all[i]<250)empty++;
+    if(!empty)break}
+  if(empty){g.globalCompositeOperation='destination-over';g.drawImage(await picture(fill(ESRI,x,y,z)),0,0,256,256)}
+  return c}
+earth.requestImage=(x,y,z,request)=>{
+  const n=2**z,lon=(x+.5)/n*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+.5)/n)))/rad;
+  const list=aerial.filter(([,w,so,e,no,from])=>z>=from&&lon>=w&&lon<=e&&lat>=so&&lat<=no);
+  return list.length?photograph(x,y,z,list):world.requestImage(x,y,z,request)};
+viewer.imageryLayers.add(new C.ImageryLayer(earth));
 camera.setView({destination:C.Cartesian3.fromDegrees(10,35,2e7)});
 
 // the website dots
