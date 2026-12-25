@@ -44,7 +44,10 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 <style>
 .wm{max-width:1200px;margin:0 auto;padding:12px 16px}
 .wm h1{margin:6px 0}
-#wmap{height:75vh;border-radius:14px;overflow:hidden;background:#0b0d12}
+#wmap{height:75vh;border-radius:14px;overflow:hidden;background-color:#05070d;
+  background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 160px,#cfd8ff,transparent),radial-gradient(1.5px 1.5px at 170px 60px,#fff,transparent),radial-gradient(1px 1px at 230px 200px,#aab6e8,transparent),radial-gradient(1px 1px at 130px 250px,#fff,transparent);
+  background-size:260px 280px}
+#wmfind{width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:1px solid #333a4d;background:#141722;color:#eaedf4;font:15px system-ui,sans-serif}
 .wmcard{width:120px;cursor:pointer;background:#141722;border:1px solid #333a4d;border-radius:8px;overflow:hidden;color:#eaedf4;font:600 11px system-ui,sans-serif}
 .wmcard img{width:120px;height:68px;object-fit:cover;display:block}
 .wmcard span{display:block;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -52,7 +55,7 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 .wmpop img{width:100%;border-radius:6px;margin-top:6px;display:block}
 .wm .note{color:var(--dim);font-size:13px}
 </style>
-<div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div id=wmap></div>
+<div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><input id=wmfind list=wmlist placeholder="Fly to a website… (apple.com, mozilla.org)" autocomplete=off><datalist id=wmlist></datalist><div id=wmap></div>
 <p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos when zoomed in: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
 <script type=module>
 const note=document.getElementById('wmn');
@@ -91,9 +94,24 @@ style.projection={type:'globe'};
 style.sky={'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,.5,8,0]};
 style.sources.dem={type:'raster-dem',tiles:['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],encoding:'terrarium',tileSize:512,maxzoom:14,
   attribution:'<a href="https://mapterhorn.com/attribution">Mapterhorn</a>'};
-style.terrain={source:'dem',exaggeration:1.2};
 const map=new lib.Map({container:'wmap',style,center:[10,35],zoom:1.8,maxPitch:75});
 map.addControl(new lib.NavigationControl({visualizePitch:true}));
+map.addControl(new lib.FullscreenControl());
+// mountains only when near: far away they cannot be seen and only cost downloads
+let high=false;
+map.on('zoom',()=>{const near=map.getZoom()>=8;if(near!==high){high=near;map.setTerrain(near?{source:'dem',exaggeration:1.2}:null)}});
+// the globe turns slowly until somebody touches it
+let spin=true;
+const turn=()=>{if(spin&&map.getZoom()<3){const c=map.getCenter();map.easeTo({center:[c.lng+6,c.lat],duration:2000,easing:t=>t})}};
+for(const ev of ['pointerdown','wheel','touchstart','keydown'])document.getElementById('wmap').addEventListener(ev,()=>{if(spin){spin=false;map.stop()}},{passive:true});
+map.on('moveend',turn);map.once('load',turn);
+// search: type a website or a name, and fly there
+const find=document.getElementById('wmfind'),list=document.getElementById('wmlist');
+for(const p of pins){const o=document.createElement('option');o.value=p.host;o.label=p.name;list.append(o)}
+find.addEventListener('change',()=>{const v=find.value.trim().toLowerCase();if(!v)return;
+  const p=pins.find(x=>x.host===v)||pins.find(x=>x.host.includes(v)||x.name.toLowerCase().includes(v));
+  if(!p){note.textContent='No website like that on the map.';return}
+  spin=false;map.flyTo({center:[p.lon,p.lat],zoom:15,pitch:55,speed:1.4});map.once('moveend',()=>open(p))});
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function open(p){
   const d=el('div');d.className='wmpop';
