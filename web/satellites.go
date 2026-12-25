@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
 	"sync"
 	"time"
 )
@@ -19,11 +20,36 @@ var (
 	satTried time.Time
 )
 
+// which of NASA's models (in fsData/satmodels) stands for a satellite, by CelesTrak's name for it
+var satNames = []struct{ name, model string }{
+	{`ISS \(ZARYA\)`, "iss"}, {`HST`, "hubble"}, {`AQUA`, "aqua"}, {`AURA`, "aura"}, {`TERRA`, "terra"}, {`LANDSAT 7`, "landsat7"}, {`LANDSAT [89]`, "landsat8"},
+	{`ICESAT-2`, "icesat2"}, {`CXO`, "chandra"}, {`FGRST.*|GLAST.*|FERMI.*`, "fermi"}, {`CALIPSO`, "calipso"}, {`CLOUDSAT`, "cloudsat"}, {`CYGFM.*|CYGNSS.*`, "cygnss"},
+	{`GOES \d+`, "goes"}, {`GRACE-FO.*`, "grace"}, {`JASON-\d`, "jason"}, {`SENTINEL-6.*`, "sentinel6"}, {`MMS \d`, "mms"}, {`OCO[ -]2`, "oco2"}, {`ICON`, "icon"},
+	{`NOAA (15|18|19)`, "poes"}, {`SDO`, "sdo"}, {`SWIFT`, "swift"}, {`TDRS \d+`, "tdrs"}, {`SUOMI NPP|NOAA (20|21).*`, "suomi"}, {`GPM-CORE`, "gpm"}, {`TESS`, "tess"},
+	{`AIM`, "aim"}, {`IBEX`, "ibex"},
+}
+
+var satMatch = func() (m []*regexp.Regexp) {
+	for _, n := range satNames {
+		m = append(m, regexp.MustCompile(`^(?:`+n.name+`)$`))
+	}
+	return
+}()
+
+func satModel(name string) string {
+	for i, re := range satMatch {
+		if re.MatchString(name) {
+			return satNames[i].model
+		}
+	}
+	return ""
+}
+
 func satFetch() error {
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{Timeout: 60 * time.Second}
 	seen := map[int]bool{}
 	var out [][]any
-	for _, group := range []string{"stations", "visual", "weather", "science", "resource"} {
+	for _, group := range []string{"active"} { // one request holds every working satellite; only those with a 3D model are kept
 		req, _ := http.NewRequest("GET", "https://celestrak.org/NORAD/elements/gp.php?FORMAT=json&GROUP="+group, nil)
 		req.Header.Set("User-Agent", "Flowsearch/1.0 https://flowsearch.org/bots")
 		resp, err := client.Do(req)
@@ -48,11 +74,12 @@ func satFetch() error {
 		}
 		for _, s := range list {
 			t, err := time.Parse("2006-01-02T15:04:05.999999", s.Epoch)
-			if err != nil || seen[s.ID] {
+			model := satModel(s.Name)
+			if err != nil || seen[s.ID] || model == "" {
 				continue
 			}
 			seen[s.ID] = true
-			out = append(out, []any{s.Name, t.UnixMilli(), s.Inc, s.Node, s.Peri, s.Anom, s.Turns, s.Ecc})
+			out = append(out, []any{s.Name, t.UnixMilli(), s.Inc, s.Node, s.Peri, s.Anom, s.Turns, s.Ecc, model})
 		}
 	}
 	if len(out) == 0 {
