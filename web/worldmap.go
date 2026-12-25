@@ -196,7 +196,7 @@ if(matchMedia('(pointer:coarse)').matches){
   const shape=m=>{const [a,b]=[...m.values()];return {d:Math.hypot(b.x-a.x,b.y-a.y),a:Math.atan2(b.y-a.y,b.x-a.x),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
   const turned=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
   const drag=(from,to)=>{const a=camera.pickEllipsoid(new C.Cartesian2(from.x,from.y)),b=camera.pickEllipsoid(new C.Cartesian2(to.x,to.y));if(!a||!b)return;
-    const axis=C.Cartesian3.cross(b,a,new C.Cartesian3()),len=C.Cartesian3.magnitude(axis);if(!len)return;
+    const axis=C.Cartesian3.cross(a,b,new C.Cartesian3()),len=C.Cartesian3.magnitude(axis);if(!len)return;
     const angle=Math.atan2(len,C.Cartesian3.dot(a,b));
     if(angle>Math.max(2e-4,camera.positionCartographic.height/3e6))return; // near the horizon a small slide would throw the map far
     camera.rotate(C.Cartesian3.divideByScalar(axis,len,axis),angle)};
@@ -208,7 +208,7 @@ if(matchMedia('(pointer:coarse)').matches){
         if(Math.max(dy,pinch,twist)<12)return; // not clear yet what is meant
         mode=dy>pinch*1.5&&dy>twist*1.5?'tilt':'zoom'}
       if(mode==='tilt')move(0,(p.y-q.y)*.006,1);
-      else if(q.d>10)move(-turned(p.a,q.a),0,p.d/q.d)}
+      else if(q.d>10){drag(p,q);move(-turned(p.a,q.a),0,p.d/q.d)}}
     before=new Map(now);scene.requestRender()};
   const later=()=>{if(!queued){queued=true;requestAnimationFrame(step)}};
   cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(!now.size)moved=0;else moved=99;now.set(e.pointerId,at(e));before=new Map(now);mode='';start=null});
