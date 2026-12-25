@@ -209,9 +209,14 @@ func (b *browser) fresh() (string, error) {
 		"network.proxy.type": 2, "network.proxy.autoconfig_url": "data:application/x-ns-proxy-autoconfig," + url.PathEscape(pac),
 		"network.proxy.allow_hijacking_localhost": true, "media.autoplay.default": 5, "media.volume_scale": "0.0",
 		"browser.download.folderList": 2, "media.peerconnection.enabled": false,
-		"privacy.firstparty.isolate": true, "dom.serviceWorkers.enabled": false}
+		"privacy.firstparty.isolate": true, "dom.serviceWorkers.enabled": false, "image.jxl.enabled": true}
+	// Mozilla's own current Firefox when it is there (it opens JPEG XL, which the long-term release does not), else Debian's
+	binary := "/media/data/firefox/firefox/firefox"
+	if _, err := os.Stat(binary); err != nil {
+		binary = "/usr/lib/firefox-esr/firefox-esr"
+	}
 	v, err := b.wd("POST", "/session", map[string]any{"capabilities": map[string]any{"alwaysMatch": map[string]any{"pageLoadStrategy": "none",
-		"moz:firefoxOptions": map[string]any{"binary": "/usr/lib/firefox-esr/firefox-esr", "args": []string{"-headless", "--width=1280", "--height=800"}, "prefs": prefs}}}})
+		"moz:firefoxOptions": map[string]any{"binary": binary, "args": []string{"-headless", "--width=1280", "--height=800"}, "prefs": prefs}}}})
 	if err != nil {
 		return "", err
 	}

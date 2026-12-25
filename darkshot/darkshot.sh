@@ -19,7 +19,7 @@ cage() { # cage <unit name> <longest life in seconds> <argument for darkshot.py>
   systemd-run --unit="$1" -E DARKSHOT_FORMAT="${4:-png}" -E DARKSHOT_PLACE="$place" -E DARKSHOT_MINE="$mine" --quiet --pipe --wait --collect \
     -p DynamicUser=yes -p RuntimeDirectory="$1" -E HOME="/run/$1" -E TMPDIR="/run/$1" \
     -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes -p PrivateDevices=yes -p NoNewPrivileges=yes \
-    -p TemporaryFileSystem="/srv /media" -p BindReadOnlyPaths="$here /media/data/mysearch/darkshots/addons /media/data/mysearch/shot-optout-hosts.txt" \
+    -p TemporaryFileSystem="/srv /media" -p BindReadOnlyPaths="$here /media/data/mysearch/darkshots/addons /media/data/mysearch/shot-optout-hosts.txt /media/data/firefox" \
     -p IPAddressDeny="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 fc00::/7 fe80::/10" \
     -p IPAddressAllow=10.2.0.1 \
     -p NetworkNamespacePath=/run/netns/$ns -p BindReadOnlyPaths="$here/resolv.vpn.conf:/etc/resolv.conf" \
