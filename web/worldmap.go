@@ -81,11 +81,8 @@ for(const [s,w,so,e,n] of [['bavaria',8.97,47.27,13.84,50.57],['lower-saxony',6.
   aerial.push([s,'https://mesh.flowsearch.org/dop/'+s+'/{z}/{x}/{y}.png',w,so,e,n,13,'© GeoBasis-DE, survey offices of the German states']);
 for(const [id,url,w,so,e,n,from,credit] of aerial)
   style.sources[id]={type:'raster',tiles:[url.startsWith('/')?location.origin+url:url],tileSize:256,bounds:[w,so,e,n],minzoom:from,maxzoom:18,attribution:credit};
-// everywhere else, zoomed in: Esri's pictures, fetched by our server with POST
-lib.addProtocol('esri',async(p,stop)=>{const [z,y,x]=p.url.slice('esri://'.length).split('/');
-  const r=await fetch(location.origin+'/api/forum-map?z='+z+'&y='+y+'&x='+x,{method:'POST',signal:stop.signal});
-  if(!r.ok)throw new Error(r.status);return {data:await r.arrayBuffer()}});
-style.sources.esri={type:'raster',tiles:['esri://{z}/{y}/{x}'],tileSize:256,minzoom:9,maxzoom:18,
+// everywhere else, zoomed in: Esri's pictures, loaded by the visitor's browser
+style.sources.esri={type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,minzoom:9,maxzoom:18,
   attribution:'Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community'};
 style.layers=[{id:'sat',type:'raster',source:'sat'},{id:'esri',type:'raster',source:'esri',minzoom:9},...aerial.map(a=>({id:a[0],type:'raster',source:a[0],minzoom:a[6]})),
   ...style.layers.filter(l=>l.type==='symbol'||(l.type==='line'&&/boundary/.test(l.id)))];
