@@ -90,8 +90,11 @@ class Heights{
       return new C.HeightmapTerrainData({buffer:h,width:256,height:256,childTileMask:15,structure:{heightScale:1,heightOffset:0,elementsPerHeight:1,stride:1,elementMultiplier:256,isBigEndian:false}})})}
 }
 const viewer=new C.Viewer('wmap',{baseLayer:false,terrainProvider:new Heights(),animation:false,timeline:false,geocoder:false,baseLayerPicker:false,
-  sceneModePicker:false,navigationHelpButton:false,homeButton:true,fullscreenButton:true,fullscreenElement:'wmbox',infoBox:false,selectionIndicator:false});
+  sceneModePicker:false,navigationHelpButton:false,homeButton:true,fullscreenButton:true,fullscreenElement:'wmbox',infoBox:false,selectionIndicator:false,
+  requestRenderMode:true,maximumRenderTimeChange:Infinity,msaaSamples:1,orderIndependentTranslucency:false});
 const scene=viewer.scene,camera=viewer.camera,globe=scene.globe;
+// against lag: draw only when something changes, a little less detail, no extra effects
+globe.maximumScreenSpaceError=3;scene.postProcessStages.fxaa.enabled=false;scene.fog.density=4e-4;
 viewer.clock.currentTime=C.JulianDate.now();viewer.clock.shouldAnimate=true;
 globe.enableLighting=true;globe.baseColor=C.Color.BLACK;
 const add=(opt,layer)=>{const l=new C.ImageryLayer(new C.UrlTemplateImageryProvider(opt),layer);viewer.imageryLayers.add(l);return l};
@@ -119,7 +122,7 @@ fetch('/api/clouds').then(r=>r.ok?r.blob():Promise.reject(r.status)).then(create
   for(let i=0;i<a.length;i+=4){a[i+3]=a[i];a[i]=a[i+1]=a[i+2]=255}
   g.putImageData(d,0,0);
   clouds=viewer.imageryLayers.addImageryProvider(await C.SingleTileImageryProvider.fromUrl(c.toDataURL(),{rectangle:C.Rectangle.MAX_VALUE}));
-  clouds.nightAlpha=.25}).catch(console.warn);
+  clouds.nightAlpha=.25;scene.requestRender()}).catch(console.warn);
 // city lights on the night side
 const night=add({url:'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',maximumLevel:8,credit:'NASA Black Marble'});
 night.dayAlpha=0;
@@ -135,10 +138,8 @@ function open(p){
   const a=el('a',p.host);a.href='/site/'+encodeURIComponent(p.host);
   const shots=p.shots.slice(0,3).map(s=>{const i=el('img');i.src=s;i.alt='';i.loading='lazy';return i});
   panel(el('h3',p.name),a,el('p',[p.place,p.pages+(p.pages===1?' picture':' pictures')].filter(Boolean).join(' · ')),...shots)}
-for(const p of pins)viewer.entities.add({position:C.Cartesian3.fromDegrees(p.lon,p.lat),site:p,
-  point:{pixelSize:5,color:C.Color.fromCssColorString('#ffd9a0'),heightReference:C.HeightReference.CLAMP_TO_GROUND,disableDepthTestDistance:5e4},
-  label:{text:p.name,font:'12px system-ui,sans-serif',style:C.LabelStyle.FILL_AND_OUTLINE,outlineWidth:3,pixelOffset:new C.Cartesian2(0,-14),
-    heightReference:C.HeightReference.CLAMP_TO_GROUND,distanceDisplayCondition:new C.DistanceDisplayCondition(0,4e4)}});
+const siteDots=scene.primitives.add(new C.PointPrimitiveCollection()),warm=C.Color.fromCssColorString('#ffd9a0');
+for(const p of pins)siteDots.add({position:C.Cartesian3.fromDegrees(p.lon,p.lat,30),id:{site:p},pixelSize:5,color:warm,disableDepthTestDistance:5e4});
 
 // satellites at their real height, orbits from CelesTrak (worked out simply, good to some km)
 const days=t=>t/864e5+2440587.5-2451545,gmst=t=>(280.46061837+360.98564736629*days(t))%360;
@@ -150,8 +151,8 @@ function where(s,t){const [name,epoch,inc,node,peri,anom,turns,ecc]=s,n=turns*2*
 fetch('/api/satellites').then(r=>r.json()).then(list=>{
   const dots=scene.primitives.add(new C.PointPrimitiveCollection());
   const all=list.map(s=>{const iss=s[0].startsWith('ISS (');return {s,dot:dots.add({pixelSize:iss?7:3,color:iss?C.Color.CYAN:C.Color.WHITE,id:{sat:s}})}});
-  const move=()=>{const t=Date.now();for(const x of all){const q=where(x.s,t);x.dot.position=C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)}};
-  move();setInterval(move,1000)}).catch(console.warn);
+  const move=()=>{const t=Date.now();for(const x of all){const q=where(x.s,t);x.dot.position=C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)}scene.requestRender()};
+  move();setInterval(()=>{if(!document.hidden&&camera.positionCartographic.height>3e5)move()},2000)}).catch(console.warn);
 
 // photo-real 3D: the city scans of the Mesh Atlas, loaded when the camera comes low over one
 const scanNote=document.getElementById('wmscan');
@@ -182,7 +183,7 @@ async function stand(cur,t){
     const off=d[Math.floor(d.length*.05)],up=C.Ellipsoid.WGS84.geodeticSurfaceNormalCartographic(C.Cartographic.fromDegrees(c.lon,c.lat));
     const m=C.Matrix4.fromTranslation(C.Cartesian3.multiplyByScalar(up,1.5-off,new C.Cartesian3()));
     for(const ts of tilesets(cur.prim))ts.modelMatrix=m;
-    return}
+    scene.requestRender();return}
 }
 async function sync(){
   const c=look();
@@ -195,7 +196,7 @@ async function sync(){
   if(current&&current.s===best)return;
   unload();const t=token;say(best.t+' · loading…');
   try{
-    const opt={maximumScreenSpaceError:12,dynamicScreenSpaceError:true,skipLevelOfDetail:true,cullRequestsWhileMoving:true};
+    const opt={maximumScreenSpaceError:24,cacheBytes:256*1024*1024,dynamicScreenSpaceError:true,skipLevelOfDetail:true,cullRequestsWhileMoving:true};
     let prim;
     if(best.type==='3dt')prim=await C.Cesium3DTileset.fromUrl(best.u,opt);
     else{const u=best.u.replace(/\/+$/,'');
@@ -207,11 +208,6 @@ async function sync(){
 }
 camera.moveEnd.addEventListener(()=>sync().catch(console.warn));
 
-// the globe turns slowly until somebody touches it
-let spin=true;
-for(const ev of ['pointerdown','wheel','touchstart'])document.getElementById('wmbox').addEventListener(ev,()=>{spin=false},{passive:true});
-viewer.clock.onTick.addEventListener(()=>{if(spin&&camera.positionCartographic.height>8e6)camera.rotate(C.Cartesian3.UNIT_Z,-.0004)});
-
 viewer.screenSpaceEventHandler.setInputAction(m=>{
   const hit=scene.pick(m.position);if(!hit)return;
   if(hit.id&&hit.id.site)open(hit.id.site);
@@ -219,7 +215,7 @@ viewer.screenSpaceEventHandler.setInputAction(m=>{
 },C.ScreenSpaceEventType.LEFT_CLICK);
 
 // search: a website, or one of the cities with a scan
-const flyTo=(lon,lat,range)=>{spin=false;camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(lon,lat,50),0),{offset:new C.HeadingPitchRange(0,-35*rad,range),duration:3})};
+const flyTo=(lon,lat,range)=>{camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(lon,lat,50),0),{offset:new C.HeadingPitchRange(0,-35*rad,range),duration:3})};
 const cities={Berlin:[13.3777,52.5163],Hamburg:[9.9937,53.5511],Essen:[7.0131,51.4566],Dortmund:[7.4653,51.5136],Bochum:[7.2162,51.4818]};
 const find=document.getElementById('wmfind'),list=document.getElementById('wmlist');
 for(const [value,label] of [...Object.keys(cities).map(c=>[c,'3D city']),...pins.map(p=>[p.host,p.name])]){const o=el('option');o.value=value;o.label=label;list.append(o)}
