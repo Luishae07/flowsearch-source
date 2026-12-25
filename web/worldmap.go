@@ -47,6 +47,13 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 #wmap{height:75vh;border-radius:14px;overflow:hidden;background-color:#05070d;
   background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 160px,#cfd8ff,transparent),radial-gradient(1.5px 1.5px at 170px 60px,#fff,transparent),radial-gradient(1px 1px at 230px 200px,#aab6e8,transparent),radial-gradient(1px 1px at 130px 250px,#fff,transparent);
   background-size:260px 280px}
+.wmbox{position:relative}
+#wmfly{margin:0 0 10px;padding:9px 18px;border:0;border-radius:10px;background:#6d8bff;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
+#wmcockpit{position:absolute;inset:0;pointer-events:none}
+#wmhud{position:absolute;top:10px;left:10px;padding:8px 12px;border-radius:10px;background:rgba(5,8,14,.72);color:#8ef7b0;font:13px/1.5 ui-monospace,monospace;white-space:pre}
+#wmplane{position:absolute;left:50%;bottom:16%;width:150px;margin-left:-75px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6))}
+#wmpad{position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:6px;pointer-events:auto}
+#wmpad button{padding:10px 12px;border:1px solid #333a4d;border-radius:10px;background:rgba(20,23,34,.85);color:#eaedf4;font:600 13px system-ui,sans-serif;touch-action:none;user-select:none}
 #wmfind{width:100%;box-sizing:border-box;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:1px solid #333a4d;background:#141722;color:#eaedf4;font:15px system-ui,sans-serif}
 .wmcard{width:120px;cursor:pointer;background:#141722;border:1px solid #333a4d;border-radius:8px;overflow:hidden;color:#eaedf4;font:600 11px system-ui,sans-serif}
 .wmcard img{width:120px;height:68px;object-fit:cover;display:block}
@@ -55,7 +62,10 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 .wmpop img{width:100%;border-radius:6px;margin-top:6px;display:block}
 .wm .note{color:var(--dim);font-size:13px}
 </style>
-<div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><input id=wmfind list=wmlist placeholder="Fly to a website… (apple.com, mozilla.org)" autocomplete=off><datalist id=wmlist></datalist><div id=wmap></div>
+<div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><input id=wmfind list=wmlist placeholder="Fly to a website… (apple.com, mozilla.org)" autocomplete=off><datalist id=wmlist></datalist><button id=wmfly type=button>✈️ Fly</button><div class=wmbox><div id=wmap></div>
+<div id=wmcockpit hidden><div id=wmhud></div>
+<svg id=wmplane viewBox="0 0 100 60" aria-hidden=true><path d="M50 8c3 0 5 6 5 14l40 12v6l-40-6-2 14 10 7v4l-13-4-13 4v-4l10-7-2-14-40 6v-6l40-12c0-8 2-14 5-14z" fill="#f4f6fb" stroke="#141722" stroke-width="1.5"/></svg>
+<div id=wmpad><button data-k=ArrowLeft>◀</button><button data-k=ArrowUp>▼ nose</button><button data-k=ArrowDown>▲ nose</button><button data-k=ArrowRight>▶</button><button data-k=s>slower</button><button data-k=w>faster</button></div></div></div>
 <p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos when zoomed in: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
 <script type=module>
 const note=document.getElementById('wmn');
@@ -112,6 +122,51 @@ find.addEventListener('change',()=>{const v=find.value.trim().toLowerCase();if(!
   const p=pins.find(x=>x.host===v)||pins.find(x=>x.host.includes(v)||x.name.toLowerCase().includes(v));
   if(!p){note.textContent='No website like that on the map.';return}
   spin=false;map.flyTo({center:[p.lon,p.lat],zoom:15,pitch:55,speed:1.4});map.once('moveend',()=>open(p))});
+// flight mode: the camera flies; arrows steer and climb, W and S change the speed, Esc lands
+const flyBtn=document.getElementById('wmfly'),cockpit=document.getElementById('wmcockpit'),hud=document.getElementById('wmhud'),planeIcon=document.getElementById('wmplane');
+const held=new Set();let plane=null,last=0,bank=0;
+function frame(t){
+  if(!plane)return;
+  const dt=Math.min(.05,(t-last)/1000||0);last=t;
+  const steer=(held.has('ArrowRight')||held.has('d')?1:0)-(held.has('ArrowLeft')||held.has('a')?1:0);
+  const climb=(held.has('ArrowDown')?1:0)-(held.has('ArrowUp')?1:0); // like a stick: pull back to go up
+  if(held.has('w'))plane.speed=Math.min(420,plane.speed+120*dt);
+  if(held.has('s'))plane.speed=Math.max(40,plane.speed-120*dt);
+  plane.heading=(plane.heading+steer*40*dt+360)%360;
+  plane.zoom=Math.max(10,Math.min(15.5,plane.zoom-climb*.6*dt));
+  const mpp=40075016*Math.cos(plane.lat*Math.PI/180)/(512*Math.pow(2,plane.zoom)); // metres a screen pixel stands for
+  const go=plane.speed*mpp*dt,h=plane.heading*Math.PI/180;
+  plane.lat=Math.max(-84,Math.min(84,plane.lat+go*Math.cos(h)/111320));
+  plane.lon+=go*Math.sin(h)/(111320*Math.cos(plane.lat*Math.PI/180));
+  map.jumpTo({center:[plane.lon,plane.lat],bearing:plane.heading,pitch:76,zoom:plane.zoom});
+  bank+=(steer*28-bank)*Math.min(1,dt*6);planeIcon.style.transform='rotate('+bank.toFixed(1)+'deg)';
+  const height=mpp*map.getContainer().clientHeight*1.5*Math.cos(76*Math.PI/180);
+  hud.textContent='HDG '+String(Math.round(plane.heading)).padStart(3,'0')+'°\nSPD '+Math.round(plane.speed*mpp*3.6).toLocaleString('en')+' km/h\nALT '+Math.round(height).toLocaleString('en')+' m\n'+plane.lat.toFixed(3)+', '+plane.lon.toFixed(3);
+  requestAnimationFrame(frame);
+}
+function takeoff(){
+  spin=false;map.stop();
+  const c=map.getCenter(),near=map.getZoom()>=8; // from far out, start over the Swiss Alps
+  plane={lon:near?c.lng:7.75,lat:near?c.lat:45.9,heading:near?map.getBearing():0,speed:110,zoom:12.2};
+  map.flying=true;map.keyboard.disable();map.dragPan.disable();map.dragRotate.disable();map.scrollZoom.disable();map.touchZoomRotate.disable();
+  for(const m of document.querySelectorAll('.wmcard,.maplibregl-popup'))m.remove();
+  cockpit.hidden=false;flyBtn.textContent='🛬 Land';flyBtn.blur();last=performance.now();requestAnimationFrame(frame);
+}
+function land(){
+  plane=null;held.clear();map.flying=false;cockpit.hidden=true;flyBtn.textContent='✈️ Fly';
+  map.keyboard.enable();map.dragPan.enable();map.dragRotate.enable();map.scrollZoom.enable();map.touchZoomRotate.enable();
+  map.easeTo({pitch:30,zoom:10});
+}
+flyBtn.addEventListener('click',()=>plane?land():takeoff());
+const keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;
+addEventListener('keydown',e=>{if(!plane)return;const k=keyName(e);if(k==='Escape'){land();return}
+  if(k.startsWith('Arrow')||'wasd'.includes(k)){held.add(k);e.preventDefault()}});
+addEventListener('keyup',e=>held.delete(keyName(e)));
+addEventListener('blur',()=>held.clear());
+for(const b of document.querySelectorAll('#wmpad button')){
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.add(b.dataset.k)});
+  for(const ev of ['pointerup','pointercancel'])b.addEventListener(ev,()=>held.delete(b.dataset.k));
+}
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function open(p){
   const d=el('div');d.className='wmpop';
@@ -132,7 +187,7 @@ map.on('load',()=>{
   const cards=new Map();
   function draw(){
     const want=new Set();
-    if(map.getZoom()>=7){const b=map.getBounds();
+    if(map.getZoom()>=7&&!map.flying){const b=map.getBounds();
       for(let i=0;i<pins.length&&want.size<30;i++){if(b.contains([pins[i].lon,pins[i].lat]))want.add(i)}}
     for(const [i,m] of cards){if(!want.has(i)){m.remove();cards.delete(i)}}
     for(const i of want){if(cards.has(i))continue;const p=pins[i];
