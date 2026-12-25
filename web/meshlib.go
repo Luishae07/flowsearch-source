@@ -1,7 +1,7 @@
 package main
 
-// /meshlib/: the 3D scan loader and the scan lists of the Mesh Atlas, served from here so that /worldmap can load them
-// as its own files. Only the named files and the loader's vendor folder are handed out.
+// /meshlib/: CesiumJS, the scan lists and the own models of the Mesh Atlas, served from here so that /worldmap can load
+// them as its own files. Only the two lists and the cesium and models folders are handed out.
 
 import (
 	"net/http"
@@ -11,11 +11,11 @@ import (
 	"strings"
 )
 
-var meshFiles = map[string]bool{"meshlayer.js": true, "tiles3d.js": true, "surface.js": true, "lod2.js": true, "scans.json": true, "sources.json": true}
+var meshFiles = map[string]bool{"scans.json": true, "sources.json": true}
 
 func meshlib(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/meshlib/")
-	if !meshFiles[name] && !strings.HasPrefix(name, "vendor/") && !strings.HasPrefix(name, "models/") {
+	if !meshFiles[name] && !strings.HasPrefix(name, "cesium/") &&!strings.HasPrefix(name, "models/") {
 		http.NotFound(w, r)
 		return
 	}
