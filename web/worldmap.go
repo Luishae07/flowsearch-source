@@ -168,11 +168,12 @@ function where(s,t){const [name,epoch,inc,node,peri,anom,turns,ecc]=s,n=turns*2*
 let follow=null,followed=null;
 fetch('/api/satellites').then(r=>r.json()).then(list=>{
   const dots=scene.primitives.add(new C.PointPrimitiveCollection());
-  const all=list.map(s=>{const iss=s[0].startsWith('ISS (');return {s,dot:dots.add({pixelSize:iss?7:3,color:iss?C.Color.CYAN:C.Color.WHITE,id:{sat:s}})}});
+  // only the satellites we have a real 3D model of
+  const names={'ISS (ZARYA)':'iss','HST':'hubble','AQUA':'aqua','AURA':'aura','LANDSAT 7':'landsat7','LANDSAT 8':'landsat8','LANDSAT 9':'landsat8','ICESAT-2':'icesat2'};
+  const all=list.filter(s=>names[s[0]]).map(s=>({s,dot:dots.add({pixelSize:5,color:C.Color.WHITE,id:{sat:s}})}));
   const move=()=>{const t=Date.now();for(const x of all){const q=where(x.s,t);x.dot.position=C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)}scene.requestRender()};
   move();setInterval(()=>{if(!document.hidden&&camera.positionCartographic.height>3e5)move()},2000);
-  // the famous ones as real 3D models (NASA), made big enough to be seen
-  const names={'ISS (ZARYA)':'iss','HST':'hubble','AQUA':'aqua','AURA':'aura','LANDSAT 7':'landsat7','LANDSAT 8':'landsat8','LANDSAT 9':'landsat8','ICESAT-2':'icesat2'};
+  // shown as NASA's 3D models, made big enough to be seen (a dot only until the model has arrived)
   const at=x=>{const q=where(x.s,Date.now());return C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)};
   const place=x=>{if(x.model){x.model.modelMatrix=C.Transforms.eastNorthUpToFixedFrame(at(x));x.dot.show=false}};
   for(const x of all){const file=names[x.s[0]];if(!file)continue;
