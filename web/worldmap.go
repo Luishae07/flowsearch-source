@@ -176,7 +176,7 @@ fetch('/api/satellites').then(r=>r.json()).then(list=>{
   const at=x=>{const q=where(x.s,Date.now());return C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)};
   const place=x=>{if(x.model){x.model.modelMatrix=C.Transforms.eastNorthUpToFixedFrame(at(x));x.dot.show=false}};
   for(const x of all){const file=x.s[8];
-    C.Model.fromGltfAsync({url:'/satmodels/'+file+'.glb',id:{sat:x.s,x}}).then(m=>{scene.primitives.add(m);
+    C.Model.fromGltfAsync({url:'/satmodels/'+file+'.glb?v=2',id:{sat:x.s,x}}).then(m=>{scene.primitives.add(m);
       m.readyEvent.addEventListener(()=>{m.scale=40/m.boundingSphere.radius;m.minimumPixelSize=20;x.model=m;place(x);scene.requestRender()});
       scene.requestRender()}).catch(console.warn)}
   setInterval(()=>{if(!document.hidden&&!followed){all.forEach(place);scene.requestRender()}},2000);
