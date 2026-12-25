@@ -53,7 +53,7 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 .wm .note{color:var(--dim);font-size:13px}
 </style>
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div id=wmap></div>
-<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
+<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. Satellite pictures: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos when zoomed in: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
 <script type=module>
 const note=document.getElementById('wmn');
 try{
@@ -68,7 +68,21 @@ for(const p of pins){const k=p.lat.toFixed(3)+','+p.lon.toFixed(3);const n=at[k]
 const style=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
 style.sources.sat={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:13,
   attribution:'Sentinel-2 cloudless by EOX (CC BY 4.0, modified Copernicus Sentinel data 2016)'};
-style.layers=[{id:'sat',type:'raster',source:'sat'},...style.layers.filter(l=>l.type==='symbol'||(l.type==='line'&&/boundary/.test(l.id)))];
+// sharp aerial photos over it when zoomed in, through Flowsearch's relays: [id, address, west, south, east, north, from zoom, credit]
+const aerial=[
+  ['us','/api/naip.bin?z={z}&y={y}&x={x}',-125,24.4,-66.9,49.4,12,'USDA NAIP'],
+  ['es','/api/aerial?src=es&z={z}&y={y}&x={x}',-9.4,35.9,3.4,43.8,12,'PNOA © Instituto Geográfico Nacional de España (CC BY 4.0)'],
+  ['fr','/api/aerial?src=fr&z={z}&y={y}&x={x}',-5.2,41.3,9.6,51.1,12,'© IGN France (Licence Ouverte)'],
+  ['at','/api/aerial?src=at&z={z}&y={y}&x={x}',9.5,46.4,17.2,49.0,12,'basemap.at (CC BY 4.0)'],
+  ['ch','/api/aerial?src=ch&z={z}&y={y}&x={x}',5.9,45.8,10.5,47.8,12,'© swisstopo']];
+for(const [s,w,so,e,n] of [['bavaria',8.97,47.27,13.84,50.57],['lower-saxony',6.65,51.29,11.6,53.9],['mecklenburg',10.59,53.11,14.42,54.69],['hesse',7.77,49.39,10.24,51.66],
+  ['rhineland',6.11,48.97,8.51,50.94],['saarland-nrw',5.87,50.32,9.46,52.53],['saxony-anhalt',10.56,50.94,13.19,53.04],['thuringia',9.87,50.2,12.65,51.65],
+  ['saxony',11.87,50.17,15.04,51.69],['brandenburg',11.27,51.36,14.77,53.56],['berlin2024',13.09,52.34,13.76,52.68]])
+  aerial.push([s,'https://mesh.flowsearch.org/dop/'+s+'/{z}/{x}/{y}.png',w,so,e,n,13,'© GeoBasis-DE, survey offices of the German states']);
+for(const [id,url,w,so,e,n,from,credit] of aerial)
+  style.sources[id]={type:'raster',tiles:[url.startsWith('/')?location.origin+url:url],tileSize:256,bounds:[w,so,e,n],minzoom:from,maxzoom:18,attribution:credit};
+style.layers=[{id:'sat',type:'raster',source:'sat'},...aerial.map(a=>({id:a[0],type:'raster',source:a[0],minzoom:a[6]})),
+  ...style.layers.filter(l=>l.type==='symbol'||(l.type==='line'&&/boundary/.test(l.id)))];
 const map=new lib.Map({container:'wmap',style,center:[10,35],zoom:1.5});
 map.addControl(new lib.NavigationControl());
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
