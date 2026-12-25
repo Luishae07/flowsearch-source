@@ -63,6 +63,8 @@ const worldmapBody = `<link rel=stylesheet href=/meshlib/cesium/Widgets/widgets.
 #wmctl button{width:38px;height:38px;border:0;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font:600 17px system-ui,sans-serif;cursor:pointer}
 #wmctl button:hover{background:rgba(60,110,220,.85)}
 .wmbox #wminfo{top:52px}
+@media(pointer:coarse){.wm{padding:0}.wmbox{height:86vh;height:86dvh}#wmctl button{width:46px;height:46px}#wmctl button[data-a=in],#wmctl button[data-a=out],#wmctl button[data-a=left],#wmctl button[data-a=right]{display:none}
+#wmfind{width:calc(100% - 70px);font-size:16px;padding:12px}}
 @media(max-width:700px){#wminfo{top:auto;bottom:40px;left:12px;width:auto;max-height:42%}}
 </style>
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
@@ -180,11 +182,43 @@ ssc.zoomEventTypes=[E.WHEEL,E.PINCH];ssc.minimumZoomDistance=25;ssc.inertiaSpin=
 function move(turn,tilt,scale){
   const mid=new C.Cartesian2(scene.canvas.clientWidth/2,scene.canvas.clientHeight/2),ray=camera.getPickRay(mid);
   const p=(ray&&globe.pick(ray,scene))||camera.pickEllipsoid(mid);if(!p)return;
-  const range=C.Cartesian3.distance(camera.positionWC,p)*scale,pitch=Math.max(-90*rad,Math.min(-12*rad,camera.pitch+tilt));
+  const range=Math.max(40,Math.min(4e7,C.Cartesian3.distance(camera.positionWC,p)*scale)),pitch=Math.max(-90*rad,Math.min(-12*rad,camera.pitch+tilt));
   camera.lookAt(p,new C.HeadingPitchRange(camera.heading+turn,pitch,range));camera.lookAtTransform(C.Matrix4.IDENTITY);scene.requestRender()}
 const acts={in:()=>move(0,0,.5),out:()=>move(0,0,2),left:()=>move(-22.5*rad,0,1),right:()=>move(22.5*rad,0,1),
   tilt:()=>move(0,camera.pitch<-60*rad?-35*rad-camera.pitch:-90*rad-camera.pitch,1),north:()=>move(-camera.heading,0,1)};
 for(const b of document.querySelectorAll('#wmctl button'))b.onclick=()=>acts[b.dataset.a]();
+// phones: our own gestures. One finger drags the ground, two pinch to zoom and twist to turn, two sliding up or down tilt.
+if(matchMedia('(pointer:coarse)').matches){
+  ssc.enableInputs=false;
+  const cv=scene.canvas,now=new Map();let before=new Map(),mode='',start=null,queued=false,lastTap=0,moved=0;
+  cv.style.touchAction='none';
+  const at=e=>{const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
+  const shape=m=>{const [a,b]=[...m.values()];return {d:Math.hypot(b.x-a.x,b.y-a.y),a:Math.atan2(b.y-a.y,b.x-a.x),x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+  const turned=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+  const drag=(from,to)=>{const a=camera.pickEllipsoid(new C.Cartesian2(from.x,from.y)),b=camera.pickEllipsoid(new C.Cartesian2(to.x,to.y));if(!a||!b)return;
+    const axis=C.Cartesian3.cross(b,a,new C.Cartesian3()),len=C.Cartesian3.magnitude(axis);if(!len)return;
+    const angle=Math.atan2(len,C.Cartesian3.dot(a,b));
+    if(angle>Math.max(2e-4,camera.positionCartographic.height/3e6))return; // near the horizon a small slide would throw the map far
+    camera.rotate(C.Cartesian3.divideByScalar(axis,len,axis),angle)};
+  const step=()=>{queued=false;
+    if(now.size!==before.size||[...now.keys()].some(k=>!before.has(k))){before=new Map(now);return}
+    if(now.size===1)drag([...before.values()][0],[...now.values()][0]);
+    else if(now.size===2){const p=shape(before),q=shape(now);
+      if(!mode){const s=start||(start=p),dy=Math.abs(q.y-s.y),pinch=Math.abs(q.d-s.d),twist=Math.abs(turned(s.a,q.a))*q.d;
+        if(Math.max(dy,pinch,twist)<12)return; // not clear yet what is meant
+        mode=dy>pinch*1.5&&dy>twist*1.5?'tilt':'zoom'}
+      if(mode==='tilt')move(0,(p.y-q.y)*.006,1);
+      else if(q.d>10)move(-turned(p.a,q.a),0,p.d/q.d)}
+    before=new Map(now);scene.requestRender()};
+  const later=()=>{if(!queued){queued=true;requestAnimationFrame(step)}};
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(!now.size)moved=0;else moved=99;now.set(e.pointerId,at(e));before=new Map(now);mode='';start=null});
+  cv.addEventListener('pointermove',e=>{const o=now.get(e.pointerId);if(!o)return;const n=at(e);moved+=Math.abs(n.x-o.x)+Math.abs(n.y-o.y);now.set(e.pointerId,n);later()});
+  const up=e=>{if(!now.delete(e.pointerId))return;before=new Map(now);mode='';start=null;
+    if(!now.size&&moved<10&&e.type==='pointerup'){const t=Date.now();if(t-lastTap<300){const q=at(e),p=camera.pickEllipsoid(new C.Cartesian2(q.x,q.y));
+        if(p){const c=C.Cartographic.fromCartesian(p),h=camera.positionCartographic.height;
+          camera.flyTo({destination:C.Cartesian3.fromRadians(c.longitude,c.latitude,Math.max(120,h*.4)),duration:.6})}}lastTap=t}};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+}
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey)return;
   const a={'+':'in','=':'in','-':'out',q:'left',e:'right',t:'tilt',n:'north'}[e.key];if(a)acts[a]()});
 let scans,current=null,token=0;
