@@ -65,7 +65,8 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
 <input id=wmfind list=wmlist placeholder="Search a website…" autocomplete=off><datalist id=wmlist></datalist>
 <div id=wminfo hidden></div></div>
-<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> and, at night, Black Marble, via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
+<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> and, at night, Black Marble, via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
+<script type=importmap>{"imports":{"three":"/meshlib/vendor/three.module.js"}}</script>
 <script type=module>
 const note=document.getElementById('wmn');
 try{
@@ -150,7 +151,32 @@ map.addControl(new lib.NavigationControl({visualizePitch:true}),'bottom-left');
 map.addControl(new lib.FullscreenControl({container:document.getElementById('wmbox')}),'bottom-left');
 // mountains only when near: far away they cannot be seen and only cost downloads
 let high=false;
-map.on('zoom',()=>{const near=map.getZoom()>=8;if(near!==high){high=near;map.setTerrain(near?{source:'dem',exaggeration:1.2}:null)}});
+map.on('zoom',()=>{const near=map.getZoom()>=8;if(near!==high){high=near;map.setTerrain(near?{source:'dem',exaggeration:1}:null)}});
+// photo-real 3D: the city scans of the Mesh Atlas, drawn when zoomed in on one (the loader is fetched only then)
+let scans,showing=null;
+const scanNote=el0();
+function el0(){const e=document.createElement('div');e.style.cssText='position:absolute;z-index:2;left:50%;transform:translateX(-50%);bottom:10px;max-width:70%;padding:4px 10px;border-radius:6px;background:rgba(0,0,0,.65);font-size:12px;pointer-events:none';e.hidden=true;document.getElementById('wmbox').append(e);return e}
+const big=s=>s.e[1][0]-s.e[0][0]>.04||s.e[1][1]-s.e[0][1]>.04;
+const inside=(s,c,pad)=>{const [[a,b],[x,y]]=s.e,px=(x-a)*pad,py=(y-b)*pad;return c.lng>=a-px&&c.lng<=x+px&&c.lat>=b-py&&c.lat<=y+py};
+const loadScans=()=>scans||(scans=(async()=>{
+  const [{EarthMesh},a,b]=await Promise.all([import('/meshlib/meshlayer.js'),fetch('/meshlib/sources.json').then(r=>r.json()),fetch('/meshlib/scans.json').then(r=>r.json())]);
+  EarthMesh.attach(map,lib);
+  EarthMesh.onStatus=t=>{scanNote.textContent=t&&showing?t+' · 3D scan by '+showing.o:t;scanNote.hidden=!t};
+  // our own chosen sources first, then the rest by how often they were looked at; the atlas's own models are served from here
+  for(const s of a)s.u=(s.u||'').replace('https://mesh.flowsearch.org/',location.origin+'/meshlib/').replace('http://localhost','https://localhost');
+  const all=[...a.filter(s=>(s.type!=='3dt'||s.at)&&s.type!=='surface'&&s.type!=='lod2').map(s=>({...s,rank:1e12})),...b.map(s=>({...s,rank:s.v||0}))]
+    .filter(s=>s.u&&s.u.startsWith('https://')&&Array.isArray(s.e)&&Array.isArray(s.e[0])&&Math.abs(s.e[0][0])<=180&&Math.abs(s.e[0][1])<=90);
+  return {EarthMesh,all}})());
+async function scanSync(){
+  const z=map.getZoom();
+  if(z<12){if(showing){showing=null;(await scans).EarthMesh.hide()}return}
+  const {EarthMesh,all}=await loadScans(),c=map.getCenter(),least=s=>s.minZoom||(big(s)?12:15);
+  if(showing&&inside(showing,c,.5)&&map.getZoom()>=least(showing)-1)return;
+  let best=null;
+  for(const s of all)if(map.getZoom()>=least(s)&&inside(s,c,0)&&(!best||s.rank>best.rank))best=s;
+  if(!best){if(showing){showing=null;EarthMesh.hide()}return}
+  showing=best;EarthMesh.show(best.t,best.u.replace(/\/+$/,''),best,{lon:c.lng,lat:c.lat})}
+map.on('moveend',()=>scanSync().catch(console.warn));
 // the globe turns slowly until somebody touches it
 let spin=true;
 const turn=()=>{if(spin&&map.getZoom()<3){const c=map.getCenter();map.easeTo({center:[c.lng+2,c.lat],duration:2000,easing:t=>t})}};
