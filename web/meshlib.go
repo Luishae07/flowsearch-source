@@ -34,4 +34,19 @@ func meshlib(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, file)
 }
 
-func init() { http.HandleFunc("/meshlib/", meshlib) }
+// /satmodels/: NASA's 3D models of satellites, for the globe
+func satModels(w http.ResponseWriter, r *http.Request) {
+	name := path.Base(r.URL.Path)
+	if path.Ext(name) != ".glb" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "model/gltf-binary")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	http.ServeFile(w, r, filepath.Join(fsData, "satmodels", name))
+}
+
+func init() {
+	http.HandleFunc("/meshlib/", meshlib)
+	http.HandleFunc("/satmodels/", satModels)
+}

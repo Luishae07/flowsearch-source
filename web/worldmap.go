@@ -70,7 +70,7 @@ const worldmapBody = `<link rel=stylesheet href=/meshlib/cesium/Widgets/widgets.
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
 <input id=wmfind list=wmlist placeholder="Search a website or a city…" autocomplete=off><datalist id=wmlist></datalist>
 <div id=wmscan hidden></div><div id=wmctl><button data-a=in title="Zoom in">+</button><button data-a=out title="Zoom out">−</button><button data-a=left title="Turn left">⟲</button><button data-a=right title="Turn right">⟳</button><button data-a=tilt title="Tilt: 3D or from above">3D</button><button data-a=north title="North up">N</button></div><div id=wminfo hidden></div></div>
-<details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
+<details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>, satellite models from <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
 <script>window.CESIUM_BASE_URL='/meshlib/cesium/';</script>
 <script src=/meshlib/cesium/Cesium.js></script>
 <script type=module>
@@ -165,11 +165,26 @@ function where(s,t){const [name,epoch,inc,node,peri,anom,turns,ecc]=s,n=turns*2*
   const X=Math.cos(O)*Math.cos(u)-Math.sin(O)*Math.sin(u)*Math.cos(i),Y=Math.sin(O)*Math.cos(u)+Math.cos(O)*Math.sin(u)*Math.cos(i),Z=Math.sin(u)*Math.sin(i);
   const lon=((Math.atan2(Y,X)/rad-gmst(t)+540)%360+360)%360-180;
   return {name,lon,lat:Math.asin(Z)/rad,h:a*(1-ecc*Math.cos(M))-6378}}
+let follow=null,followed=null;
 fetch('/api/satellites').then(r=>r.json()).then(list=>{
   const dots=scene.primitives.add(new C.PointPrimitiveCollection());
   const all=list.map(s=>{const iss=s[0].startsWith('ISS (');return {s,dot:dots.add({pixelSize:iss?7:3,color:iss?C.Color.CYAN:C.Color.WHITE,id:{sat:s}})}});
   const move=()=>{const t=Date.now();for(const x of all){const q=where(x.s,t);x.dot.position=C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)}scene.requestRender()};
-  move();setInterval(()=>{if(!document.hidden&&camera.positionCartographic.height>3e5)move()},2000)}).catch(console.warn);
+  move();setInterval(()=>{if(!document.hidden&&camera.positionCartographic.height>3e5)move()},2000);
+  // the famous ones as real 3D models (NASA), made big enough to be seen
+  const names={'ISS (ZARYA)':'iss','HST':'hubble','AQUA':'aqua','AURA':'aura','LANDSAT 7':'landsat7','LANDSAT 8':'landsat8','LANDSAT 9':'landsat8','ICESAT-2':'icesat2'};
+  const at=x=>{const q=where(x.s,Date.now());return C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)};
+  const place=x=>{if(x.model){x.model.modelMatrix=C.Transforms.eastNorthUpToFixedFrame(at(x));x.dot.show=false}};
+  for(const x of all){const file=names[x.s[0]];if(!file)continue;
+    C.Model.fromGltfAsync({url:'/satmodels/'+file+'.glb',id:{sat:x.s,x}}).then(m=>{scene.primitives.add(m);
+      m.readyEvent.addEventListener(()=>{m.scale=40/m.boundingSphere.radius;m.minimumPixelSize=56;x.model=m;place(x);scene.requestRender()});
+      scene.requestRender()}).catch(console.warn)}
+  setInterval(()=>{if(!document.hidden&&!followed){all.forEach(place);scene.requestRender()}},2000);
+  // "Look closer": the camera rides along with the satellite
+  const rider=viewer.entities.add({position:C.Cartesian3.ZERO,show:false,point:{pixelSize:1,color:C.Color.TRANSPARENT},viewFrom:new C.Cartesian3(-110,-110,60)});
+  follow=x=>{followed=x;rider.position=at(x);rider.show=true;scene.requestRenderMode=false;viewer.trackedEntity=rider};
+  viewer.clock.onTick.addEventListener(()=>{if(followed){place(followed);rider.position=at(followed)}});
+  viewer.trackedEntityChanged.addEventListener(e=>{if(!e){followed=null;rider.show=false;scene.requestRenderMode=true}})}).catch(console.warn);
 
 // photo-real 3D: the city scans of the Mesh Atlas, loaded when the camera comes low over one
 const scanNote=document.getElementById('wmscan');
@@ -275,7 +290,10 @@ camera.moveEnd.addEventListener(()=>sync().catch(console.warn));
 viewer.screenSpaceEventHandler.setInputAction(m=>{
   const hit=scene.pick(m.position);if(!hit)return;
   if(hit.id&&hit.id.site)open(hit.id.site);
-  else if(hit.id&&hit.id.sat){const q=where(hit.id.sat,Date.now());panel(el('h3',q.name),el('p','Satellite, '+Math.round(q.h).toLocaleString('en')+' km up'),el('p','over '+q.lat.toFixed(2)+', '+q.lon.toFixed(2)))}
+  else if(hit.id&&hit.id.sat){const q=where(hit.id.sat,Date.now());panel(el('h3',q.name),el('p','Satellite, '+Math.round(q.h).toLocaleString('en')+' km up'),el('p','over '+q.lat.toFixed(2)+', '+q.lon.toFixed(2)));
+    const x=hit.id.x;if(x&&x.model){const look=el('button','Look closer'),back=el('button','Back to the Earth');
+      for(const b of [look,back]){b.type='button';b.style.cssText='position:static;display:block;margin-top:8px;padding:7px 10px;border-radius:6px;background:#2f62c9;color:#fff';info.append(b)}
+      look.onclick=()=>follow(x);back.onclick=()=>{viewer.trackedEntity=undefined;camera.flyTo({destination:C.Cartesian3.fromDegrees(q.lon,q.lat,2e7)})}}}
 },C.ScreenSpaceEventType.LEFT_CLICK);
 
 // search: a website, or one of the cities with a scan

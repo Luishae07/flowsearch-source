@@ -23,7 +23,7 @@ func satFetch() error {
 	client := &http.Client{Timeout: 20 * time.Second}
 	seen := map[int]bool{}
 	var out [][]any
-	for _, group := range []string{"stations", "visual", "weather"} {
+	for _, group := range []string{"stations", "visual", "weather", "science"} {
 		req, _ := http.NewRequest("GET", "https://celestrak.org/NORAD/elements/gp.php?FORMAT=json&GROUP="+group, nil)
 		req.Header.Set("User-Agent", "Flowsearch/1.0 https://flowsearch.org/bots")
 		resp, err := client.Do(req)
