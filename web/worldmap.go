@@ -46,6 +46,8 @@ const worldmapBody = `<link rel=stylesheet href=/meshlib/cesium/Widgets/widgets.
 .wm{max-width:1500px;margin:0 auto;padding:8px 12px}
 .wm h1{margin:4px 0;font-size:18px}
 .wm .note{color:var(--dim);font-size:13px}
+.wm summary{cursor:pointer;font-size:11px;opacity:.6}
+.wmbox .cesium-widget-credits{display:none!important}
 .wmbox{position:relative;height:84vh;min-height:480px;overflow:hidden;background:#000;color:#eee;font:14px system-ui,sans-serif}
 .wmbox [hidden]{display:none!important}
 #wmap{position:absolute;inset:0}
@@ -62,7 +64,7 @@ const worldmapBody = `<link rel=stylesheet href=/meshlib/cesium/Widgets/widgets.
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
 <input id=wmfind list=wmlist placeholder="Search a website or a city…" autocomplete=off><datalist id=wmlist></datalist>
 <div id=wmscan hidden></div><div id=wminfo hidden></div></div>
-<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> and, at night, Black Marble, via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></div>
+<details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
 <script>window.CESIUM_BASE_URL='/meshlib/cesium/';</script>
 <script src=/meshlib/cesium/Cesium.js></script>
 <script type=module>
@@ -94,11 +96,16 @@ const viewer=new C.Viewer('wmap',{baseLayer:false,terrainProvider:new Heights(),
   requestRenderMode:true,maximumRenderTimeChange:Infinity,msaaSamples:1,orderIndependentTranslucency:false});
 const scene=viewer.scene,camera=viewer.camera,globe=scene.globe;
 // against lag: draw only when something changes, a little less detail, no extra effects
-globe.maximumScreenSpaceError=3;scene.postProcessStages.fxaa.enabled=false;scene.fog.density=4e-4;
+scene.postProcessStages.fxaa.enabled=false;scene.fog.density=4e-4;
 viewer.clock.currentTime=C.JulianDate.now();viewer.clock.shouldAnimate=true;
-globe.enableLighting=true;globe.baseColor=C.Color.BLACK;
+globe.baseColor=C.Color.BLACK;
+// sharp while still, lighter while moving
+viewer.useBrowserRecommendedResolution=false;
+const sharp=Math.min(devicePixelRatio||1,1.75);viewer.resolutionScale=sharp;
+camera.moveStart.addEventListener(()=>{viewer.resolutionScale=1});
+camera.moveEnd.addEventListener(()=>{viewer.resolutionScale=sharp;scene.requestRender()});
 const add=(opt,layer)=>{const l=new C.ImageryLayer(new C.UrlTemplateImageryProvider(opt),layer);viewer.imageryLayers.add(l);return l};
-add({url:'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',maximumLevel:13,credit:'Sentinel-2 cloudless by EOX'});
+const sentinel=add({url:'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',maximumLevel:13,credit:'Sentinel-2 cloudless by EOX'});
 const marble=add({url:'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',maximumLevel:8,credit:'NASA Blue Marble'});
 add({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'},{minimumTerrainLevel:9});
 // sharp aerial photos over it: [address, west, south, east, north, from level, credit]
@@ -122,13 +129,12 @@ fetch('/api/clouds').then(r=>r.ok?r.blob():Promise.reject(r.status)).then(create
   for(let i=0;i<a.length;i+=4){a[i+3]=a[i];a[i]=a[i+1]=a[i+2]=255}
   g.putImageData(d,0,0);
   clouds=viewer.imageryLayers.addImageryProvider(await C.SingleTileImageryProvider.fromUrl(c.toDataURL(),{rectangle:C.Rectangle.MAX_VALUE}));
-  clouds.nightAlpha=.25;scene.requestRender()}).catch(console.warn);
-// city lights on the night side
-const night=add({url:'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',maximumLevel:8,credit:'NASA Black Marble'});
-night.dayAlpha=0;
-// Blue Marble, clouds and city lights belong to the view from far out
+  scene.requestRender()}).catch(console.warn);
+marble.saturation=1.15;marble.contrast=1.05;
+// Blue Marble and clouds belong to the view from far out; only what can be seen is downloaded and drawn
 scene.preRender.addEventListener(()=>{const h=camera.positionCartographic.height,far=Math.max(0,Math.min(1,(h-3e5)/1.5e6));
-  marble.alpha=far;night.alpha=far;if(clouds)clouds.alpha=far*.85});
+  marble.alpha=far;marble.show=far>0;sentinel.show=far<1;if(clouds){clouds.alpha=far*.7;clouds.show=far>0}
+  globe.maximumScreenSpaceError=h>1e6?1.5:3});
 camera.setView({destination:C.Cartesian3.fromDegrees(10,35,2e7)});
 
 // the website dots
