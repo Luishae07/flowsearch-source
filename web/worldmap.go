@@ -131,7 +131,10 @@ aerial.push(['/api/aerial?src=ch&z={z}&y={y}&x={x}',5.9,45.8,10.5,47.8,11],['/ap
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const world=new C.UrlTemplateImageryProvider({url:ESRI,maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'});
 const earth=new C.UrlTemplateImageryProvider({url:ESRI,maximumLevel:19});
-const fill=(url,x,y,z)=>url.replace('{z}',z).replace('{x}',x).replace('{y}',y);
+// aerial photos come as JPEG XL where this browser can open it (tried with one pixel), else as JPEG or PNG
+const dot=Uint8Array.from(atob('/woAkAEAE4gCALQAtZ8gAAAVKqOMG7yc6/nyQ4fFtI3rDG21bWEJY7O9MEhIOGuY2s2BYYiRShIA'),c=>c.charCodeAt(0));
+const jxl=await createImageBitmap(new Blob([dot],{type:'image/jxl'})).then(()=>true,()=>false);
+const fill=(url,x,y,z)=>url.replace('{z}',z).replace('{x}',x).replace('{y}',y)+(url.startsWith('/')?'&f='+(jxl?'jxl':'jpg'):url.includes('/dop/')&&jxl?'?f=jxl':'');
 const picture=async url=>{const r=await fetch(url);if(!r.ok)throw new Error(r.status);return createImageBitmap(await r.blob())};
 // a tile with aerial photos is made of them alone; Esri only fills what they leave empty (outside a border)
 async function photograph(x,y,z,list){

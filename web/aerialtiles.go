@@ -90,6 +90,7 @@ func apiAerial(w http.ResponseWriter, r *http.Request) {
 	z, y, x := n[0], n[1], n[2]
 	base := filepath.Join(aerialDir, src, strconv.Itoa(z), strconv.Itoa(x), strconv.Itoa(y))
 	send := func(data []byte, kind string) {
+		data, kind = forBrowser(r, data, kind)
 		w.Header().Set("Content-Type", kind)
 		w.Header().Set("Cache-Control", "public, max-age=604800")
 		w.Write(data)

@@ -89,6 +89,23 @@ func jxlBytes(jpeg []byte) []byte {
 	return out
 }
 
+// forBrowser: with f=jpg a kept JPEG XL is turned back into its JPEG, for browsers that cannot open JPEG XL.
+func forBrowser(r *http.Request, data []byte, kind string) ([]byte, string) {
+	if kind != "image/jxl" || r.URL.Query().Get("f") != "jpg" {
+		return data, kind
+	}
+	naipEnc <- struct{}{}
+	defer func() { <-naipEnc }()
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "djxl", "-", "-", "--output_format", "jpeg", "--quiet")
+	cmd.Stdin = bytes.NewReader(data)
+	if out, err := cmd.Output(); err == nil && len(out) > 0 {
+		return out, "image/jpeg"
+	}
+	return data, kind
+}
+
 func apiNaip(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "GET only", http.StatusMethodNotAllowed)
@@ -104,6 +121,7 @@ func apiNaip(w http.ResponseWriter, r *http.Request) {
 	z, y, x := n[0], n[1], n[2]
 	base := filepath.Join(naipDir, strconv.Itoa(z), strconv.Itoa(x), strconv.Itoa(y))
 	send := func(data []byte, kind string) {
+		data, kind = forBrowser(r, data, kind)
 		w.Header().Set("Content-Type", kind)
 		w.Header().Set("Cache-Control", "public, max-age=604800") // public domain: the visitor's browser may keep it too
 		w.Write(data)
