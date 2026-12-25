@@ -58,12 +58,16 @@ const worldmapBody = `<link rel=stylesheet href=/meshlib/cesium/Widgets/widgets.
 #wminfo img{display:block;width:100%;margin-top:8px}
 #wminfo a{color:#9cc3ff}
 #wminfo button{position:absolute;top:8px;right:8px;background:none;border:0;color:#bbb;cursor:pointer}
-#wmscan{position:absolute;z-index:2;left:50%;transform:translateX(-50%);bottom:40px;max-width:70%;padding:4px 10px;border-radius:6px;background:rgba(0,0,0,.65);font-size:12px;pointer-events:none}
+#wmscan{position:absolute;z-index:2;left:8px;bottom:6px;max-width:55%;padding:2px 7px;border-radius:4px;background:rgba(0,0,0,.5);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#wmctl{position:absolute;z-index:2;right:8px;bottom:46px;display:flex;flex-direction:column;gap:4px}
+#wmctl button{width:38px;height:38px;border:0;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font:600 17px system-ui,sans-serif;cursor:pointer}
+#wmctl button:hover{background:rgba(60,110,220,.85)}
+.wmbox #wminfo{top:52px}
 @media(max-width:700px){#wminfo{top:auto;bottom:40px;left:12px;width:auto;max-height:42%}}
 </style>
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
 <input id=wmfind list=wmlist placeholder="Search a website or a city…" autocomplete=off><datalist id=wmlist></datalist>
-<div id=wmscan hidden></div><div id=wminfo hidden></div></div>
+<div id=wmscan hidden></div><div id=wmctl><button data-a=in title="Zoom in">+</button><button data-a=out title="Zoom out">−</button><button data-a=left title="Turn left">⟲</button><button data-a=right title="Turn right">⟳</button><button data-a=tilt title="Tilt: 3D or from above">3D</button><button data-a=north title="North up">N</button></div><div id=wminfo hidden></div></div>
 <details class=note><summary>Credits · Powered by Esri</summary><p>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Photo-real 3D: city scans, each named with its owner while shown. Engine: <a href="https://cesium.com/cesiumjs/">CesiumJS</a>.</p></details></div>
 <script>window.CESIUM_BASE_URL='/meshlib/cesium/';</script>
 <script src=/meshlib/cesium/Cesium.js></script>
@@ -167,7 +171,22 @@ fetch('/api/satellites').then(r=>r.json()).then(list=>{
 
 // photo-real 3D: the city scans of the Mesh Atlas, loaded when the camera comes low over one
 const scanNote=document.getElementById('wmscan');
-const say=t=>{scanNote.textContent=t;scanNote.hidden=!t};
+let sayTimer;
+const say=t=>{clearTimeout(sayTimer);scanNote.textContent=t;scanNote.hidden=!t;if(t)sayTimer=setTimeout(()=>{scanNote.hidden=true},4000)};
+// controls: right drag (or Ctrl + drag) tilts and turns, the wheel zooms, the buttons and keys turn around the middle of the view
+const ssc=scene.screenSpaceCameraController,E=C.CameraEventType,K=C.KeyboardEventModifier;
+ssc.tiltEventTypes=[E.RIGHT_DRAG,E.MIDDLE_DRAG,E.PINCH,{eventType:E.LEFT_DRAG,modifier:K.CTRL},{eventType:E.LEFT_DRAG,modifier:K.SHIFT}];
+ssc.zoomEventTypes=[E.WHEEL,E.PINCH];ssc.minimumZoomDistance=25;ssc.inertiaSpin=.8;ssc.inertiaZoom=.6;
+function move(turn,tilt,scale){
+  const mid=new C.Cartesian2(scene.canvas.clientWidth/2,scene.canvas.clientHeight/2),ray=camera.getPickRay(mid);
+  const p=(ray&&globe.pick(ray,scene))||camera.pickEllipsoid(mid);if(!p)return;
+  const range=C.Cartesian3.distance(camera.positionWC,p)*scale,pitch=Math.max(-90*rad,Math.min(-12*rad,camera.pitch+tilt));
+  camera.lookAt(p,new C.HeadingPitchRange(camera.heading+turn,pitch,range));camera.lookAtTransform(C.Matrix4.IDENTITY);scene.requestRender()}
+const acts={in:()=>move(0,0,.5),out:()=>move(0,0,2),left:()=>move(-22.5*rad,0,1),right:()=>move(22.5*rad,0,1),
+  tilt:()=>move(0,camera.pitch<-60*rad?-35*rad-camera.pitch:-90*rad-camera.pitch,1),north:()=>move(-camera.heading,0,1)};
+for(const b of document.querySelectorAll('#wmctl button'))b.onclick=()=>acts[b.dataset.a]();
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey)return;
+  const a={'+':'in','=':'in','-':'out',q:'left',e:'right',t:'tilt',n:'north'}[e.key];if(a)acts[a]()});
 let scans,current=null,token=0;
 const loadScans=()=>scans||(scans=Promise.all(['sources','scans'].map(n=>fetch('/meshlib/'+n+'.json').then(r=>r.json()))).then(([a,b])=>
   [...a.map(s=>({...s,rank:1e12,u:(s.u||'').replace('https://mesh.flowsearch.org/',location.origin+'/meshlib/')})),...b.map(s=>({...s,rank:s.v||0}))]
