@@ -97,6 +97,8 @@ class Heights{
       for(let i=0;i<65536;i++)h[i]=Math.max(px[i*4]*256+px[i*4+1]+px[i*4+2]/256-32768,-50);
       return new C.HeightmapTerrainData({buffer:h,width:256,height:256,childTileMask:15,structure:{heightScale:1,heightOffset:0,elementsPerHeight:1,stride:1,elementMultiplier:256,isBigEndian:false}})})}
 }
+// phones and tablets have little memory for a web page (iOS closes it), so they get a lighter globe
+const lite=matchMedia('(pointer:coarse)').matches;
 const viewer=new C.Viewer('wmap',{baseLayer:false,terrainProvider:new Heights(),animation:false,timeline:false,geocoder:false,baseLayerPicker:false,
   sceneModePicker:false,navigationHelpButton:false,homeButton:true,fullscreenButton:true,fullscreenElement:'wmbox',infoBox:false,selectionIndicator:false,
   requestRenderMode:true,maximumRenderTimeChange:Infinity,msaaSamples:1,orderIndependentTranslucency:false,showRenderLoopErrors:false});
@@ -112,7 +114,8 @@ viewer.clock.currentTime=C.JulianDate.now();viewer.clock.shouldAnimate=true;
 globe.baseColor=C.Color.BLACK;
 // sharp while still, lighter while moving
 viewer.useBrowserRecommendedResolution=false;
-const sharp=Math.min(devicePixelRatio||1,1.75);viewer.resolutionScale=sharp;
+const sharp=lite?1:Math.min(devicePixelRatio||1,1.75);
+if(lite)globe.tileCacheSize=20;viewer.resolutionScale=sharp;
 camera.moveStart.addEventListener(()=>{viewer.resolutionScale=1});
 camera.moveEnd.addEventListener(()=>{viewer.resolutionScale=sharp;scene.requestRender()});
 const add=(opt,layer)=>{const l=new C.ImageryLayer(new C.UrlTemplateImageryProvider(opt),layer);viewer.imageryLayers.add(l);return l};
@@ -130,11 +133,11 @@ for(const [s,w,so,e,n] of [['bavaria',8.97,47.27,13.84,50.57],['lower-saxony',6.
   ['rhineland',6.11,48.97,8.51,50.94],['saarland-nrw',5.87,50.32,9.46,52.53],['saxony-anhalt',10.56,50.94,13.19,53.04],['thuringia',9.87,50.2,12.65,51.65],
   ['saxony',11.87,50.17,15.04,51.69],['brandenburg',11.27,51.36,14.77,53.56],['berlin2024',13.09,52.34,13.76,52.68]])
   aerial.push(['https://mesh.flowsearch.org/dop/'+s+'/{z}/{x}/{y}.png',w,so,e,n,13,'© GeoBasis-DE, survey offices of the German states']);
-for(const [url,w,so,e,n,from,credit] of aerial)
+for(const [url,w,so,e,n,from,credit] of lite?[]:aerial)
   add({url,maximumLevel:19,rectangle:C.Rectangle.fromDegrees(w,so,e,n),credit},{minimumTerrainLevel:from});
 // clouds: our grey picture of the whole world (white = cloud) made see-through
 let clouds=null;
-fetch('/api/clouds').then(r=>r.ok?r.blob():Promise.reject(r.status)).then(createImageBitmap).then(async img=>{
+if(!lite)fetch('/api/clouds').then(r=>r.ok?r.blob():Promise.reject(r.status)).then(createImageBitmap).then(async img=>{
   const c=el('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
   const d=g.getImageData(0,0,c.width,c.height),a=d.data;
   for(let i=0;i<a.length;i+=4){a[i+3]=a[i];a[i]=a[i+1]=a[i+2]=255}
@@ -145,7 +148,7 @@ marble.saturation=1.15;marble.contrast=1.05;
 // Blue Marble and clouds belong to the view from far out; only what can be seen is downloaded and drawn
 scene.preRender.addEventListener(()=>{const h=camera.positionCartographic.height,far=Math.max(0,Math.min(1,(h-3e5)/1.5e6));
   marble.alpha=far;marble.show=far>0;sentinel.show=far<1;if(clouds){clouds.alpha=far*.7;clouds.show=far>0}
-  globe.maximumScreenSpaceError=h>1e6?1.5:3});
+  globe.maximumScreenSpaceError=h>1e6?(lite?2.5:1.5):(lite?4:3)});
 camera.setView({destination:C.Cartesian3.fromDegrees(10,35,2e7)});
 
 // the website dots
@@ -175,7 +178,7 @@ fetch('/api/satellites').then(r=>r.json()).then(list=>{
   // shown as NASA's 3D models, made big enough to be seen (a dot only until the model has arrived)
   const at=x=>{const q=where(x.s,Date.now());return C.Cartesian3.fromDegrees(q.lon,q.lat,q.h*1000)};
   const place=x=>{if(x.model){x.model.modelMatrix=C.Transforms.eastNorthUpToFixedFrame(at(x));x.dot.show=false}};
-  for(const x of all){const file=x.s[8];
+  for(const x of lite?[]:all){const file=x.s[8]; // phones keep dots: the models cost too much memory
     C.Model.fromGltfAsync({url:'/satmodels/'+file+'.glb?v=2',id:{sat:x.s,x}}).then(m=>{scene.primitives.add(m);
       m.readyEvent.addEventListener(()=>{m.scale=40/m.boundingSphere.radius;m.minimumPixelSize=20;x.model=m;place(x);scene.requestRender()});
       scene.requestRender()}).catch(console.warn)}
@@ -275,7 +278,7 @@ async function sync(){
   if(current&&current.s===best)return;
   unload();const t=token;say(best.t+' · loading…');
   try{
-    const opt={maximumScreenSpaceError:24,cacheBytes:256*1024*1024,dynamicScreenSpaceError:true,skipLevelOfDetail:true,cullRequestsWhileMoving:true};
+    const opt={maximumScreenSpaceError:lite?48:24,cacheBytes:(lite?64:256)*1024*1024,maximumCacheOverflowBytes:(lite?32:512)*1024*1024,dynamicScreenSpaceError:true,skipLevelOfDetail:true,cullRequestsWhileMoving:true};
     let prim;
     if(best.type==='3dt')prim=await C.Cesium3DTileset.fromUrl(best.u,opt);
     else{const u=best.u.replace(/\/+$/,'');
