@@ -114,14 +114,14 @@ viewer.clock.currentTime=C.JulianDate.now();viewer.clock.shouldAnimate=true;
 globe.baseColor=C.Color.BLACK;
 // sharp while still, lighter while moving
 viewer.useBrowserRecommendedResolution=false;
-const sharp=lite?1:Math.min(devicePixelRatio||1,1.75);
-if(lite)globe.tileCacheSize=20;viewer.resolutionScale=sharp;
+const sharp=Math.min(devicePixelRatio||1,lite?1.5:1.75);
+if(lite)globe.tileCacheSize=30;viewer.resolutionScale=sharp;
 camera.moveStart.addEventListener(()=>{viewer.resolutionScale=1});
 camera.moveEnd.addEventListener(()=>{viewer.resolutionScale=sharp;scene.requestRender()});
 const add=(opt,layer)=>{const l=new C.ImageryLayer(new C.UrlTemplateImageryProvider(opt),layer);viewer.imageryLayers.add(l);return l};
 const sentinel=add({url:'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',maximumLevel:13,credit:'Sentinel-2 cloudless by EOX'});
 const marble=add({url:'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',maximumLevel:8,credit:'NASA Blue Marble'});
-add({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'},{minimumTerrainLevel:9});
+add({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community'},{minimumTerrainLevel:7});
 // sharp aerial photos over it: [address, west, south, east, north, from level, credit]
 const aerial=[
   ['/api/naip.bin?z={z}&y={y}&x={x}',-125,24.4,-66.9,49.4,12,'USDA NAIP'],
@@ -133,7 +133,7 @@ for(const [s,w,so,e,n] of [['bavaria',8.97,47.27,13.84,50.57],['lower-saxony',6.
   ['rhineland',6.11,48.97,8.51,50.94],['saarland-nrw',5.87,50.32,9.46,52.53],['saxony-anhalt',10.56,50.94,13.19,53.04],['thuringia',9.87,50.2,12.65,51.65],
   ['saxony',11.87,50.17,15.04,51.69],['brandenburg',11.27,51.36,14.77,53.56],['berlin2024',13.09,52.34,13.76,52.68]])
   aerial.push(['https://mesh.flowsearch.org/dop/'+s+'/{z}/{x}/{y}.png',w,so,e,n,13,'© GeoBasis-DE, survey offices of the German states']);
-for(const [url,w,so,e,n,from,credit] of lite?[]:aerial)
+for(const [url,w,so,e,n,from,credit] of aerial)
   add({url,maximumLevel:19,rectangle:C.Rectangle.fromDegrees(w,so,e,n),credit},{minimumTerrainLevel:from});
 // clouds: our grey picture of the whole world (white = cloud) made see-through
 let clouds=null;
@@ -148,7 +148,7 @@ marble.saturation=1.15;marble.contrast=1.05;
 // Blue Marble and clouds belong to the view from far out; only what can be seen is downloaded and drawn
 scene.preRender.addEventListener(()=>{const h=camera.positionCartographic.height,far=Math.max(0,Math.min(1,(h-3e5)/1.5e6));
   marble.alpha=far;marble.show=far>0;sentinel.show=far<1;if(clouds){clouds.alpha=far*.7;clouds.show=far>0}
-  globe.maximumScreenSpaceError=h>1e6?(lite?2.5:1.5):(lite?4:3)});
+  globe.maximumScreenSpaceError=h>1e6?1.5:2});
 camera.setView({destination:C.Cartesian3.fromDegrees(10,35,2e7)});
 
 // the website dots
