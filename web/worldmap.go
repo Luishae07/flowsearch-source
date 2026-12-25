@@ -65,7 +65,7 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 <div class=wm><h1>World map of websites</h1><p id=wmn class=note>Loading…</p><div class=wmbox id=wmbox><div id=wmap></div>
 <input id=wmfind list=wmlist placeholder="Search a website…" autocomplete=off><datalist id=wmlist></datalist>
 <div id=wminfo hidden></div></div>
-<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> via GIBS; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
+<p class=note>Each site sits at the headquarters of the organisation behind it, as <a href="https://www.wikidata.org">Wikidata</a> (CC0) has it. Sites Wikidata does not know are not shown. The Earth from far out: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a> and, at night, Black Marble, via GIBS; satellite orbits from <a href="https://celestrak.org">CelesTrak</a>; clouds drawn from forecasts by MET Norway (CC BY 4.0). Closer: <a href="https://s2maps.eu">Sentinel-2 cloudless by EOX</a> (CC BY 4.0, modified Copernicus Sentinel data 2016). Sharp aerial photos: © GeoBasis-DE (survey offices of the German states), © IGN France, © swisstopo, PNOA © IGN España (CC BY 4.0), basemap.at (CC BY 4.0), USDA NAIP. Elsewhere when zoomed in: Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community. Heights: <a href="https://mapterhorn.com/attribution">Mapterhorn</a>. Names and borders: <a href="https://openfreemap.org">OpenFreeMap</a>, © OpenStreetMap contributors.</p></div>
 <script type=module>
 const note=document.getElementById('wmn');
 try{
@@ -112,6 +112,25 @@ lib.addProtocol('cloud',async p=>{
   return {data:await (await c.convertToBlob()).arrayBuffer()}});
 style.sources.clouds={type:'raster',tiles:['cloud://{z}/{y}/{x}'],tileSize:256,maxzoom:3};
 const fade=(a,b,v)=>['interpolate',['linear'],['zoom'],a,v,b,0];
+// where the sun stands right now, and how far the Earth has turned
+const rad=Math.PI/180,days=t=>t/864e5+2440587.5-2451545,gmst=t=>(280.46061837+360.98564736629*days(t))%360;
+function sunAt(t){const d=days(t),g=(357.529+.98560028*d)*rad,L=(280.459+.98564736*d+1.915*Math.sin(g)+.02*Math.sin(2*g))*rad,e=23.439*rad;
+  return {lat:Math.asin(Math.sin(e)*Math.sin(L)),lon:Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L))-gmst(t)*rad}}
+// the night side: NASA's picture of the city lights, see-through where the sun shines
+const sun=sunAt(Date.now());
+lib.addProtocol('night',async(p,stop)=>{
+  const [z,y,x]=p.url.slice('night://'.length).split('/').map(Number),n=2**z,size=256;
+  const r=await fetch('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/'+z+'/'+y+'/'+x+'.png',{signal:stop.signal});
+  if(!r.ok)throw new Error(r.status);
+  const c=new OffscreenCanvas(size,size),g=c.getContext('2d');g.drawImage(await createImageBitmap(await r.blob()),0,0,size,size);
+  const d=g.getImageData(0,0,size,size),a=d.data;
+  for(let row=0,i=3;row<size;row++){const lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+(row+.5)/size)/n)));
+    const s=Math.sin(lat)*Math.sin(sun.lat),k=Math.cos(lat)*Math.cos(sun.lat);
+    for(let col=0;col<size;col++,i+=4){const lon=((x+(col+.5)/size)/n*360-180)*rad,up=s+k*Math.cos(lon-sun.lon);
+      a[i]=Math.max(0,Math.min(1,(.1-up)/.25))*238}}
+  g.putImageData(d,0,0);
+  return {data:await (await c.convertToBlob()).arrayBuffer()}});
+style.sources.night={type:'raster',tiles:['night://{z}/{y}/{x}'],tileSize:256,maxzoom:5,attribution:'NASA Black Marble'};
 // names and borders only once close: from the sky there are none
 const names=style.layers.filter(l=>l.type==='symbol'||(l.type==='line'&&/boundary/.test(l.id)));
 for(const l of names)l.minzoom=Math.max(l.minzoom||0,6);
@@ -119,6 +138,7 @@ style.layers=[{id:'sat',type:'raster',source:'sat'},
   {id:'marble',type:'raster',source:'marble',maxzoom:8,paint:{'raster-opacity':fade(5,7.5,1)}},
   {id:'esri',type:'raster',source:'esri',minzoom:9},...aerial.map(a=>({id:a[0],type:'raster',source:a[0],minzoom:a[6]})),
   {id:'clouds',type:'raster',source:'clouds',maxzoom:7,paint:{'raster-opacity':fade(3,6.5,.85)}},
+  {id:'night',type:'raster',source:'night',maxzoom:7,paint:{'raster-opacity':fade(4,6.5,1)}},
   ...names];
 // a globe with its thin blue edge of air, and real mountains (height tiles from Mapterhorn)
 style.projection={type:'globe'};
@@ -152,6 +172,40 @@ find.addEventListener('change',()=>{const v=find.value.trim().toLowerCase();if(!
   const p=pins.find(x=>x.host===v)||pins.find(x=>x.host.includes(v)||x.name.toLowerCase().includes(v));
   if(!p){note.textContent='No website like that on the map.';return}
   spin=false;open(p);map.flyTo({center:[p.lon,p.lat],zoom:15,pitch:55,speed:1.4})});
+// satellites: their real orbits from CelesTrak, drawn over the globe at their height (worked out simply, good to some km)
+async function satellites(){
+  const list=await (await fetch('/api/satellites')).json();
+  const box=map.getContainer(),cv=el('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';box.append(cv);
+  const g=cv.getContext('2d');let drawn=[];
+  const where=(s,t)=>{const [name,epoch,inc,node,peri,anom,turns,ecc]=s,n=turns*2*Math.PI/86400,a=Math.cbrt(398600.4418/(n*n)),dt=(t-epoch)/1000,i=inc*rad;
+    const M=anom*rad+n*dt,u=peri*rad+M+2*ecc*Math.sin(M),O=node*rad-1.5*n*.00108263*(6378.14/a)**2*Math.cos(i)*dt;
+    const X=Math.cos(O)*Math.cos(u)-Math.sin(O)*Math.sin(u)*Math.cos(i),Y=Math.sin(O)*Math.cos(u)+Math.cos(O)*Math.sin(u)*Math.cos(i),Z=Math.sin(u)*Math.sin(i);
+    const lon=Math.atan2(Y,X)/rad-gmst(t);
+    return {name,lat:Math.asin(Z)/rad,lon:((lon+540)%360+360)%360-180,h:a*(1-ecc*Math.cos(M))-6378}};
+  function frame(){
+    const w=box.clientWidth,h=box.clientHeight,r=devicePixelRatio||1;
+    if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+    g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);drawn=[];
+    if(map.getZoom()<4&&map.getPitch()<5){
+      const t=Date.now(),c=map.getCenter(),mid=map.project(c);
+      g.font='11px system-ui,sans-serif';
+      for(const s of list){const q=where(s,t),k=1+q.h/6371;
+        const cos=Math.sin(q.lat*rad)*Math.sin(c.lat*rad)+Math.cos(q.lat*rad)*Math.cos(c.lat*rad)*Math.cos((q.lon-c.lng)*rad);
+        if(cos<0&&Math.sqrt(1-cos*cos)*k<1.02)continue; // behind the Earth
+        const p=map.project([q.lon,q.lat]),x=mid.x+(p.x-mid.x)*k,y=mid.y+(p.y-mid.y)*k,iss=q.name.startsWith('ISS (');
+        drawn.push({x,y,q});
+        g.fillStyle=iss?'#7df3ff':'rgba(255,255,255,.85)';g.fillRect(x-1.5,y-1.5,iss?5:3,iss?5:3);
+        if(iss)g.fillText('ISS',x+7,y+3);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+  map.on('click',e=>{const hit=drawn.find(d=>Math.hypot(d.x-e.point.x,d.y-e.point.y)<8);if(!hit)return;
+    info.hidden=false;const x=el('button','✕');x.type='button';x.onclick=()=>{info.hidden=true};
+    info.replaceChildren(x,el('h3',hit.q.name),el('p','Satellite, '+Math.round(hit.q.h).toLocaleString('en')+' km up'),el('p','over '+hit.q.lat.toFixed(2)+', '+hit.q.lon.toFixed(2)))});
+}
+map.once('load',()=>satellites().catch(console.warn));
 map.on('load',()=>{
   map.addSource('sites',{type:'geojson',cluster:true,clusterRadius:40,clusterMaxZoom:9,data:{type:'FeatureCollection',
     features:pins.map((p,i)=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{i}}))}});
