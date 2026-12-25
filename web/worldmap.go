@@ -44,33 +44,35 @@ const worldmapBody = `<link rel=stylesheet href=/flowcdn/vendor/maplibre/maplibr
 <style>
 .wm{max-width:1500px;margin:0 auto;padding:8px 12px}
 .wm h1{margin:4px 0;font-size:18px}
-.wmbox{position:relative;height:84vh;min-height:480px;overflow:hidden;background:#05070d;color:#fff;font-family:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.06em}
+.wmbox{position:relative;height:84vh;min-height:480px;overflow:hidden;background:#05070d;color:#fff;font-family:system-ui,sans-serif;border-radius:22px;border:1px solid rgba(120,160,255,.45);box-shadow:0 0 34px rgba(90,120,255,.45),0 0 90px rgba(150,80,255,.22)}
 .wmbox [hidden]{display:none!important}
 #wmap{position:absolute;inset:0;background-color:#05070d;
   background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 160px,#cfd8ff,transparent),radial-gradient(1.5px 1.5px at 170px 60px,#fff,transparent),radial-gradient(1px 1px at 230px 200px,#aab6e8,transparent),radial-gradient(1px 1px at 130px 250px,#fff,transparent);
   background-size:260px 280px}
-.wmglass{position:absolute;z-index:2;background:rgba(12,22,38,.84);backdrop-filter:blur(12px);border:0 solid rgba(255,255,255,.14)}
-#wmtop{top:0;left:0;right:0;display:flex;align-items:center;gap:22px;height:52px;padding:0 20px;border-bottom-width:1px;text-transform:uppercase;font-size:14px}
-#wmtop a{color:#fff;text-decoration:none;opacity:.7}
-#wmtop b{font-size:22px;font-weight:600;border-left:1px solid rgba(255,255,255,.25);padding-left:22px}
-#wmtop span{margin-left:auto;opacity:.6;white-space:nowrap;overflow:hidden}
-#wmbar{left:0;right:0;bottom:0;display:flex;align-items:stretch;gap:2px;height:56px;padding:0 0 0 12px;border-top-width:1px}
-#wmbar button{background:none;border:0;color:#fff;padding:0 18px;font:600 15px "Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
-#wmbar button:hover{background:rgba(255,255,255,.12)}
-#wmbar #wmgo{margin-left:auto;background:#0a84ff;font-size:22px;padding:0 60px}
-#wmbar #wmgo:hover{background:#fff;color:#0c1626}
-#wmbar #wmgo:disabled{background:#2b3a52;color:#7d8ba3;cursor:default}
-.wmpanel{top:66px;width:300px;max-width:calc(100% - 32px)}
-.wmpanel h2{display:flex;justify-content:space-between;margin:0;padding:10px 14px;font-size:13px;font-weight:600;text-transform:uppercase;background:#fff;color:#0c1626}
-.wmpanel h2 button{background:none;border:0;color:#0c1626;font-size:16px;cursor:pointer;line-height:1}
-#wmsearch{left:16px}
-#wmfind{width:calc(100% - 24px);box-sizing:border-box;margin:12px;padding:10px;border:0;border-bottom:2px solid #0a84ff;border-radius:0;background:rgba(0,0,0,.35);color:#fff;font:14px system-ui,sans-serif}
-#wminfo{right:16px;max-height:calc(100% - 140px);overflow:auto}
-#wminfo h3{margin:12px 14px 2px;font-size:24px;font-weight:600;text-transform:uppercase}
-#wminfo p{margin:2px 14px;font-size:14px;opacity:.75}
-#wminfo img{display:block;width:calc(100% - 28px);margin:10px 14px}
-.wmbox .maplibregl-ctrl-bottom-left,.wmbox .maplibregl-ctrl-bottom-right{bottom:58px}
-@media(max-width:700px){#wminfo{top:auto;bottom:66px;max-height:45%}#wmtop span{display:none}#wmbar #wmgo{padding:0 22px}}
+.wmglass{position:absolute;z-index:2;background:rgba(16,20,40,.66);backdrop-filter:blur(14px);border:1px solid rgba(130,165,255,.4);border-radius:18px;box-shadow:0 0 22px rgba(90,130,255,.35),inset 0 0 18px rgba(120,150,255,.08)}
+#wmtop{top:14px;left:16px;right:16px;display:flex;align-items:center;gap:16px;height:48px;padding:0 20px;font-size:14px}
+#wmtop a{color:#b9c8ff;text-decoration:none}
+#wmtop b{font-size:17px;text-shadow:0 0 12px rgba(150,180,255,.9)}
+#wmtop span{margin-left:auto;opacity:.7;white-space:nowrap;overflow:hidden}
+#wmbar{left:50%;transform:translateX(-50%);bottom:16px;display:flex;gap:8px;padding:8px;border-radius:999px;white-space:nowrap}
+#wmbar button{background:rgba(255,255,255,.07);border:0;border-radius:999px;color:#fff;padding:10px 18px;font:600 14px system-ui,sans-serif;cursor:pointer;transition:box-shadow .2s,background .2s}
+#wmbar button:hover{background:rgba(255,255,255,.16);box-shadow:0 0 16px rgba(130,170,255,.8)}
+#wmbar #wmgo{background:linear-gradient(90deg,#3d8bff,#a066ff);padding:10px 30px;box-shadow:0 0 20px rgba(120,110,255,.85)}
+#wmbar #wmgo:hover{box-shadow:0 0 32px rgba(150,130,255,1)}
+#wmbar #wmgo:disabled{opacity:.4;box-shadow:none;cursor:default}
+.wmpanel{top:76px;width:290px;max-width:calc(100% - 32px)}
+.wmpanel h2{display:flex;justify-content:flex-end;margin:0;padding:0;font-size:0}
+.wmpanel h2 button{background:none;border:0;color:#b9c8ff;font-size:16px;cursor:pointer;padding:10px 14px 0}
+#wmsearch{left:16px;border-radius:999px}
+#wmsearch h2{display:none}
+#wmfind{width:100%;box-sizing:border-box;padding:12px 18px;border:0;border-radius:999px;background:transparent;color:#fff;font:15px system-ui,sans-serif;outline:0}
+#wmsearch:focus-within{box-shadow:0 0 30px rgba(130,160,255,.85)}
+#wminfo{right:16px;max-height:calc(100% - 170px);overflow:auto}
+#wminfo h3{margin:4px 16px 2px;font-size:22px;text-shadow:0 0 14px rgba(150,180,255,.8)}
+#wminfo p{margin:2px 16px;font-size:13px;opacity:.75}
+#wminfo img{display:block;width:calc(100% - 32px);margin:10px 16px;border-radius:12px;box-shadow:0 0 16px rgba(100,140,255,.45)}
+.wmbox .maplibregl-ctrl-bottom-left,.wmbox .maplibregl-ctrl-bottom-right{bottom:74px}
+@media(max-width:700px){#wminfo{top:auto;bottom:84px;max-height:42%}#wmtop span{display:none}#wmbar #wmgo{padding:10px 18px}}
 .wmcard{width:120px;cursor:pointer;background:#141722;border:1px solid #333a4d;border-radius:8px;overflow:hidden;color:#eaedf4;font:600 11px system-ui,sans-serif}
 .wmcard img{width:120px;height:68px;object-fit:cover;display:block}
 .wmcard span{display:block;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -156,6 +158,9 @@ document.getElementById('wmhome').onclick=()=>{spin=false;map.flyTo({center:[10,
 map.on('load',()=>{
   map.addSource('sites',{type:'geojson',cluster:true,clusterRadius:40,clusterMaxZoom:9,data:{type:'FeatureCollection',
     features:pins.map((p,i)=>({type:'Feature',geometry:{type:'Point',coordinates:[p.lon,p.lat]},properties:{i}}))}});
+  // a soft light under every dot and group
+  map.addLayer({id:'glow',type:'circle',source:'sites',paint:{'circle-color':['case',['has','point_count'],'#7c6bff','#ffb454'],'circle-blur':1,'circle-opacity':.75,
+    'circle-radius':['case',['has','point_count'],['step',['get','point_count'],24,10,32,50,42,200,54],16]}});
   map.addLayer({id:'cl',type:'circle',source:'sites',filter:['has','point_count'],paint:{'circle-color':'#6d8bff','circle-opacity':.85,'circle-radius':['step',['get','point_count'],12,10,17,50,23,200,30]}});
   map.addLayer({id:'cln',type:'symbol',source:'sites',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-font':['Noto Sans Regular'],'text-size':12},paint:{'text-color':'#fff'}});
   map.addLayer({id:'pt',type:'circle',source:'sites',filter:['!',['has','point_count']],paint:{'circle-color':'#ffb454','circle-radius':6,'circle-stroke-width':1.5,'circle-stroke-color':'#111'}});
