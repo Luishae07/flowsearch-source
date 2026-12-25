@@ -25,4 +25,4 @@ for tool in cjxl djxl cjpegli djpegli; do
   f=$(find "$work" -type f -name "$tool" | head -1)
   [ -n "$f" ] && install -m 755 "$f" /usr/local/bin/"$tool"
 done
-echo "cjxl ${have:-Debian's} -> $new"
+echo "cjxl ${have:-from Debian} -> $new"
