@@ -9,8 +9,8 @@ import (
 
 const howtoBody = `<div style="max-width:960px;margin:0 auto;padding:16px">
 <h1>How to use Flowsearch</h1>
-<video src="/howto.mp4?v=3" controls playsinline muted preload="metadata" style="width:100%;border-radius:12px;background:#000"></video>
-<p>Two minutes, no sound. <a href="/howto10h">There is also a 10 hour version</a>.</p>
+<video src="/howto.mp4?v=4" controls playsinline muted preload="metadata" style="width:100%;border-radius:12px;background:#000"></video>
+<p>Two minutes, no sound.</p>
 
 <h2>Searching</h2>
 <p>Type what you are looking for on the <a href="/">home page</a> and press <b>Search</b>. Press <b>/</b> to jump to the search box, or <b>Ctrl K</b> for the quick menu.</p>
