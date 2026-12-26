@@ -9,7 +9,7 @@ import (
 
 const howtoBody = `<div style="max-width:960px;margin:0 auto;padding:16px">
 <h1>How to use Flowsearch</h1>
-<video src="/howto.mp4" controls playsinline muted preload="metadata" style="width:100%;border-radius:12px;background:#000"></video>
+<video src="/howto.mp4?v=2" controls playsinline muted preload="metadata" style="width:100%;border-radius:12px;background:#000"></video>
 <p>One minute, no sound: searching, filters, privacy scores and site pages.</p></div>`
 
 func init() {
